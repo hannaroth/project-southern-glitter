@@ -46,6 +46,11 @@ GLUTEN_KEYWORDS = [
     "cracker", "digestive", "ladyfinger", "sponge", "filo", "phyllo", "puff pastry",
     "soy sauce", "beer", "ale", "stout", "oat", "crouton", "dumpling", "gnocchi",
     "cake", "bun", "roll", "wrap", "batter", "stuffing", "malt",
+    # Added for #64: common breads, pasta shapes, dumpling wrappers and grains the list missed.
+    "ciabatta", "sourdough", "focaccia", "brioche", "bagel", "crumpet", "muffin",
+    "breadstick", "shortbread", "pizza base", "pretzel", "chapati", "roti", "paratha",
+    "orzo", "fusilli", "farfalle", "rigatoni", "pappardelle", "orecchiette", "cannelloni",
+    "ravioli", "tortellini", "spelt", "farro", "freekeh", "gyoza", "wonton", "udon", "ramen",
 ]
 DAIRY_KEYWORDS = [
     "milk", "cream", "butter", "cheese", "cheddar", "mozzarella", "parmesan", "feta",
