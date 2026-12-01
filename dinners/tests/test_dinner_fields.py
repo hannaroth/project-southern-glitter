@@ -284,13 +284,14 @@ class SeedFieldTests(TestCase):
 
     def test_seeded_dinners_have_every_new_field_and_are_valid(self):
         self.seed()
-        self.assertEqual(Dinner.objects.count(), 3)
+        self.assertEqual(Dinner.objects.count(), 4)  # three open dinners plus "Matching Demo" (#17)
         for dinner in Dinner.objects.all():
             dinner.full_clean()
             self.assertEqual((dinner.starter_time, dinner.main_time, dinner.dessert_time), (time(18), time(19, 30), time(21)))
             self.assertTrue(dinner.after_party_name)
             self.assertTrue(dinner.after_party_address)
-            self.assertEqual(dinner.signup_deadline, deadline(dinner.date - timedelta(days=2)))
+            if dinner.title != "Matching Demo":  # its sign-ups are already closed
+                self.assertEqual(dinner.signup_deadline, deadline(dinner.date - timedelta(days=2)))
             self.assertTrue(dinner.signup_deadline < timezone.now() + timedelta(days=60))
 
     def test_running_twice_is_idempotent(self):
@@ -306,7 +307,7 @@ class SeedFieldTests(TestCase):
         dinner = Dinner.objects.get(title="Through the Eras")
         self.assertTrue(dinner.after_party_address)
         self.assertEqual(dinner.main_time, time(19, 30))
-        self.assertEqual(Dinner.objects.count(), 3)
+        self.assertEqual(Dinner.objects.count(), 4)
 
     def test_moved_dinner_gets_a_matching_deadline(self):
         self.seed()
