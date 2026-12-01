@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Matching plan · {{ dinner.title }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'dinners:detail' dinner.pk %}">&larr; {{ dinner.title }}</a></p>
+  <h1>Matching plan</h1>
+  <p><strong>{{ dinner.title }}</strong> · {{ dinner.date|date:"D, M j, Y" }}</p>
+
+  <article id="teams">
+    <p><strong>Complete registered teams:</strong> {{ team_count }}</p>
+    <p><small>Only registered teams with a partner are matched. Waitlisted, cancelled and incomplete teams are left out.</small></p>
+    {% if count_problem %}
+      <p id="count-problem"><mark>{{ count_problem }}</mark></p>
+    {% endif %}
+  </article>
+
+  {% if plan %}
+    <article id="plan">
+      <header>
+        <h2>{% if plan.is_published %}Published plan{% else %}Draft plan{% endif %}</h2>
+        <p>
+          <strong>Source:</strong> {% if plan.source == "ai" %}AI proposal{% else %}Fallback rotation{% endif %}
+          · made {{ plan.created_at|date:"M j, g:i A" }}{% if plan.is_published %}
+          · published {{ plan.published_at|date:"M j, g:i A" }}{% endif %}
+        </p>
+        {% if plan.notes %}<p><small>{{ plan.notes }}</small></p>{% endif %}
+      </header>
+      {% for course in courses %}
+        <h3>{{ course.name }}</h3>
+        <table>
+          <thead>
+            <tr><th scope="col">Table</th><th scope="col">Host</th><th scope="col">Guests</th></tr>
+          </thead>
+          <tbody>
+            {% for table in course.tables %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ table.host }}</td>
+                <td>{{ table.guests|join:", " }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endfor %}
+      {% if plan.is_published %}
+        <footer><p id="read-only">This plan is published and read-only.</p></footer>
+      {% endif %}
+    </article>
+  {% else %}
+    <p>No plan yet.</p>
+  {% endif %}
+
+  {% if not plan.is_published %}
+    <form method="post" action="{% url 'matching:plan' dinner.pk %}">
+      {% csrf_token %}
+      <div role="group">
+        <button type="submit" name="action" value="make"{% if count_problem %} disabled{% endif %}{% if plan %} class="secondary"{% endif %}>{% if plan %}Make a new plan{% else %}Make plan{% endif %}</button>
+        {% if plan %}
+          <button type="submit" name="action" value="publish">Publish</button>
+        {% endif %}
+      </div>
+      {% if plan %}<p><small>A new plan replaces this draft. Publishing makes it final.</small></p>{% endif %}
+    </form>
+  {% endif %}
+{% endblock %}
