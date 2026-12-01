@@ -93,13 +93,13 @@
         </li>
       </ul>
       <ul class="nav-links">
-        <li><a href="{% url 'home' %}">🍽️ Dinners</a></li>
+        <li><a href="{% url 'home' %}">Dinners</a></li>
         {% if user.is_authenticated %}
           {% if current_team %}
-            <li><a href="{% url 'teams:detail' current_team.pk %}">👯 My team</a></li>
+            <li><a href="{% url 'teams:detail' current_team.pk %}">My team</a></li>
           {% endif %}
           {% if user.is_staff %}
-            <li><a href="{% url 'admin:index' %}">🛠️ Admin</a></li>
+            <li><a href="{% url 'admin:index' %}">Admin</a></li>
           {% endif %}
           <li>Hi, {{ user.display_name }}</li>
           <li>

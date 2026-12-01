@@ -60,3 +60,11 @@ class BrandLogoTests(TestCase):
         response = self.client.get("/")
         self.assertContains(response, 'src="/static/rd/handsome-dan.png" alt="Handsome Dan"')
         self.assertNotContains(response, "🐶")
+
+    def test_header_has_no_emoji(self):
+        admin = make_user("admin@example.com", is_staff=True)
+        Team.objects.create(dinner=make_dinner(), creator=admin)
+        self.client.force_login(admin)
+        html = self.client.get("/").content.decode()
+        header = html[html.index('<header class="site-header">'):html.index("</header>")]
+        self.assertFalse([c for c in header if ord(c) >= 0x2190 and c != "·"], header)
