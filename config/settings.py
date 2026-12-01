@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "dinners",
     "teams",
     "recipes",
+    "matching",
 ]
 
 MIDDLEWARE = [
