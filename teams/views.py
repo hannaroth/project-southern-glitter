@@ -9,6 +9,7 @@ from django.views.decorators.http import require_http_methods
 from dinners.models import Dinner
 
 from .forms import TeamSignupForm
+from .geocode import geocode_team_after_commit
 from .models import Team
 from .services import (
     accept_refusal,
@@ -54,6 +55,9 @@ def signup(request, pk):
                 # Inside the dinner lock, so two sign-ups can't both take the last spot.
                 assign_status(team)
                 team.save()
+                # Coordinates for matching (#31): looked up after the commit, outside the lock;
+                # a failure leaves them empty and never blocks the sign-up.
+                geocode_team_after_commit(team)
             if team.status == Team.Status.WAITLISTED:
                 messages.success(
                     request,
