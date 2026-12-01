@@ -32,6 +32,7 @@ Why things are the way they are. Add a line when the team decides something or K
 | Nov 30 | Who is matched | Only `REGISTERED` teams with a partner; at least 9, a multiple of 3, otherwise the admin page explains what's missing | A running dinner needs full teams of two at three-team tables |
 | Nov 30 | AI matching inputs | Team numbers, preferred courses and distances only; never names, emails or addresses; rule checker validates, one retry, then our rotation | Privacy, and the AI can never produce an invalid evening |
 | Nov 30 | Geocoding | OpenStreetMap Nominatim at sign-up, 5 s timeout, failure stores no coordinates and never blocks sign-up | Free, no key; respects its usage policy at our volume |
+| Dec 1 | Design pass (#52) stays in Sprint 3 | Nicola owns it, Hanna reviews. Part 1 (`base.html`: Handsome Dan header, one Pico colour scheme, nav with "My team" and an admin link for staff) on Tue; part 2 (dinner cards, forms and messages, 375 px check) by Wed 12pm, otherwise Sprint 4. A context processor `teams.context_processors.current_team` feeds the "My team" link. The A/B page is untouched | We want people to use the app after Sprint 3; a bare design undercuts the trust the story is about. Doing the header first lets #17 and #18 be built in the new style |
 | Nov 30 | Address reveal | 30 minutes before each course, only to the teams eating there (`ADDRESS_REVEAL_MINUTES`) | Keeps the running-dinner surprise and limits who sees an address |
 
 ## What Kyle has told us
