@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Cancel our sign-up · {{ dinner.title }}{% endblock %}
+{% block content %}
+  <h1>Cancel our sign-up?</h1>
+  <article>
+    <p>This cancels the whole team for <strong>{{ dinner.title }}</strong> on {{ dinner.date|date:"D, M j, Y" }}, for both partners.</p>
+    {% if team.status == "registered" %}
+      <p>Your spot goes to the first team on the waitlist.</p>
+    {% endif %}
+    <p>You can sign up again afterwards while sign-ups are open, but you'll start again at the back of the line.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" id="confirm-cancel">Yes, cancel our sign-up</button>
+    </form>
+    <p><a href="{% url 'teams:detail' team.pk %}">No, keep our team</a></p>
+  </article>
+{% endblock %}
