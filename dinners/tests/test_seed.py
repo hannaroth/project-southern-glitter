@@ -14,7 +14,8 @@ from dinners.models import Dinner
 ADMIN_PW = "throwaway-admin-pw-1"
 MEMBER_PW = "throwaway-member-pw-2"
 ENV = {"SEED_ADMIN_PASSWORD": ADMIN_PW, "SEED_MEMBER_PASSWORD": MEMBER_PW}
-TITLES = ["Around the World", "Through the Eras", "No Theme, Just Dinner"]
+TITLES = ["Around the World", "Through the Eras", "No Theme, Just Dinner", "Matching Demo"]
+USER_COUNT = 2 + 17  # the grader accounts plus the Matching Demo's fake participants
 User = get_user_model()
 
 
@@ -42,7 +43,7 @@ class SeedTests(TestCase):
         member = User.objects.get(email="member@example.com")
         self.assertTrue(admin.is_staff and admin.is_superuser)
         self.assertFalse(member.is_staff or member.is_superuser)
-        self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(User.objects.count(), USER_COUNT)
 
     def test_logins_and_admin_access(self):
         run_seed()
@@ -92,8 +93,8 @@ class SeedTests(TestCase):
         before = snapshot()
         output = run_seed()
         self.assertEqual(snapshot(), before)
-        self.assertEqual(User.objects.count(), 2)
-        self.assertEqual(Dinner.objects.count(), 3)
+        self.assertEqual(User.objects.count(), USER_COUNT)
+        self.assertEqual(Dinner.objects.count(), len(TITLES))
         self.assertNotIn("created", output)
         self.assertNotIn("updated", output)
 
@@ -107,7 +108,7 @@ class SeedTests(TestCase):
         admin.refresh_from_db()
         self.assertTrue(admin.check_password(ADMIN_PW))
         self.assertTrue(admin.is_superuser)
-        self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(User.objects.count(), USER_COUNT)
 
     def test_past_dinner_is_moved_to_the_future(self):
         run_seed()
@@ -118,7 +119,7 @@ class SeedTests(TestCase):
         dinner = Dinner.objects.get(title="Through the Eras")
         self.assertEqual(dinner.pk, pk)
         self.assertGreaterEqual(dinner.date, timezone.localdate())
-        self.assertEqual(Dinner.objects.count(), 3)
+        self.assertEqual(Dinner.objects.count(), len(TITLES))
 
     def test_future_dinner_keeps_its_date(self):
         run_seed()

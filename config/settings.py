@@ -105,6 +105,9 @@ LOGOUT_REDIRECT_URL = "/"
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "America/New_York"
+
+# Minutes before a course when its host's address is shown to the teams eating there (#18).
+ADDRESS_REVEAL_MINUTES = int(os.environ.get("ADDRESS_REVEAL_MINUTES", "").strip() or 30)
 USE_I18N = True
 USE_TZ = True
 

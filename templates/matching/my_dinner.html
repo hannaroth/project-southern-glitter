@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}My dinner · {{ dinner.title }}{% endblock %}
+{% block head %}
+  {% if plan and markers %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>#dinner-map { height: 24rem; border-radius: var(--pico-border-radius); margin-bottom: 1.5rem; }</style>
+  {% endif %}
+{% endblock %}
+{% block content %}
+  <h1>My dinner</h1>
+  <p><strong>{{ dinner.title }}</strong> · {{ dinner.date|date:"D, M j, Y" }}</p>
+
+  {% if not plan %}
+    <article id="not-published">
+      <p>The plan isn't out yet. Once the organisers publish it, you will see here where you cook, where you eat and when.</p>
+      <p><a href="{% url 'teams:detail' team.pk %}">Back to our team</a></p>
+    </article>
+  {% else %}
+    {% if hosted %}
+      <article id="hosting">
+        <h2>We host the {{ hosted.label|lower }}</h2>
+        <p>At {{ hosted.start|date:"g:i A" }}, at {{ team.address }}. Two teams eat with us:</p>
+        <ul>
+          {% for guest in hosted.guests %}
+            <li><strong>{{ guest.name }}</strong>:
+              {% for label in guest.diets %}{{ label }}{% if not forloop.last %}, {% endif %}{% empty %}no dietary restrictions{% endfor %}{% if guest.notes %} ({{ guest.notes }}){% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </article>
+    {% endif %}
+
+    <h2>Our evening</h2>
+    <ol id="stops">
+      {% for stop in evening %}
+        <li>
+          <strong>{{ stop.start|date:"g:i A" }} · {{ stop.label }}</strong>
+          {% if stop.is_hosting %}
+            at our place, {{ stop.address }}
+          {% else %}
+            at {{ stop.host_name }}'s
+            {% if stop.revealed %}
+              <br>{{ stop.address }}
+            {% else %}
+              <br><em>Address revealed at {{ stop.reveal_at|date:"g:i A" }}</em>
+            {% endif %}
+          {% endif %}
+        </li>
+      {% endfor %}
+      <li>
+        <strong>After-party · {{ dinner.after_party_name }}</strong><br>{{ dinner.after_party_address }}
+      </li>
+    </ol>
+
+    {% if markers %}
+      <div id="dinner-map" role="img" aria-label="Map of your stops"></div>
+      {{ markers|json_script:"map-markers" }}
+      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+      <script>
+        (function () {
+          var markers = JSON.parse(document.getElementById("map-markers").textContent);
+          var map = L.map("dinner-map");
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          }).addTo(map);
+          var points = [];
+          markers.forEach(function (m) {
+            var popup = document.createElement("div");
+            var title = document.createElement("strong");
+            title.textContent = m.title;
+            popup.appendChild(title);
+            popup.appendChild(document.createElement("br"));
+            popup.appendChild(document.createTextNode(m.detail));
+            L.marker([m.lat, m.lng]).addTo(map).bindPopup(popup);
+            points.push([m.lat, m.lng]);
+          });
+          map.fitBounds(points, {padding: [30, 30], maxZoom: 16});
+        })();
+      </script>
+      <p><small>The map shows our own table, the tables whose address is already revealed ({{ reveal_minutes }} minutes before each course) and the after-party.</small></p>
+    {% else %}
+      <p><small>The map appears as soon as an address with a known location is revealed.</small></p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

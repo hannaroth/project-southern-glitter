@@ -11,4 +11,5 @@ urlpatterns = [
     path("", include("accounts.urls")),
     path("", include("teams.urls")),
     path("", include("recipes.urls")),
+    path("", include("matching.urls")),
 ]
