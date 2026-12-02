@@ -89,6 +89,15 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
   font-weight: 700;
   text-decoration: none;
 }
+/* Tap targets (#52 header 2.0): every header link and button is at least 44 px tall. */
+.site-header .brand,
+.site-header .nav-links a,
+.site-header .nav-links button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 /* Phone menu (#52 header 2.0): hidden on laptops, where the full row shows. */
 .site-header .nav-menu { display: none; }
 .site-header .nav-menu details.dropdown > summary:not([role]) {
@@ -332,11 +341,11 @@ dl.facts-list dd { margin: 0; }
   .site-header nav > ul { margin: 0; }
   .site-header nav > ul > li { padding-block: 0.5rem; }
   .brand { font-size: 1.05rem; gap: 0.45rem; }
-  .brand-badge { width: 2.5rem; height: 2.5rem; border-width: 2px; padding: 0.1rem; }
+  /* Lighter ring around the small badge. */
+  .brand-badge { width: 2.5rem; height: 2.5rem; border: 1.5px solid rgba(242, 169, 59, 0.75); padding: 0.1rem; }
   .brand small { display: none; }
   .site-header .nav-links { flex-wrap: nowrap; justify-content: flex-end; }
   .site-header .nav-links .hide-phone { display: none; }
-  .site-header .nav-links a { display: inline-flex; align-items: center; min-height: 44px; }
   .site-header .nav-links-full { display: none; }
   .site-header .nav-menu { display: flex; }
 
