@@ -252,16 +252,19 @@ As an admin, I want a waitlisted team to take over a dropped team's place, so th
 
 As a student, I want to sign in by clicking a link sent to my email, so that I don't need a password.
 
-### Admins manage dinners in the app
+### Organizers create and manage their own dinners
 
 `user story` · Sprint 4 · #81 (added Dec 2)
 
-As an admin, I want to create and edit a dinner on our own page, so that I don't need the Django admin.
+As an organizer, I want to create and run my own dinner in the app, so that I can host a running dinner without access to anyone else's data or the Django admin.
 
 Acceptance criteria:
-- A staff-only "New dinner" and "Edit" page in the app's design: title, theme, date, start times for the three courses, after-party name and address, sign-up deadline, team cap.
+- An organizer role: our team (staff) can make any user an organizer in the app. Organizers are not staff and cannot open the Django admin.
+- An organizer can create a dinner on a "New dinner" page in the app's design (title, theme, date, start times for the three courses, after-party name and address, sign-up deadline, team cap) and becomes that dinner's organizer.
+- For their own dinners only, an organizer can edit the dinner, see the sign-ups and waitlist, make the matching plan and publish it. Other dinners, other users and the Django admin stay closed (403).
 - The team cap can be left empty for "no limit"; then nobody is waitlisted, and the plan page explains if the team count isn't a multiple of 3.
-- Participants get 403; tests cover create, edit, no limit, and the waitlist with and without a cap.
+- Staff keep full access to every dinner.
+- Tests cover: creating and editing as an organizer, an organizer refused another organizer's dinner and the Django admin, a participant refused the organizer pages, matching and publishing as an organizer, and the waitlist with and without a cap.
 
 ### Vibe check at sign-up, used in the matching
 
