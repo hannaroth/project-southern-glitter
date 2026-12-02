@@ -259,16 +259,6 @@ main > .dinner-card { margin-bottom: 2.25rem; }
 .course-times small { display: block; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; }
 .dinner-card .course-times.compact li { padding: 0.35rem 0.2rem; font-size: 0.9rem; }
 
-.spots {
-  display: inline-block;
-  background: #ffffff;
-  color: var(--rd-ink);
-  border: 2px solid var(--rd-ink);
-  border-radius: 999px;
-  padding: 0.1rem 0.7rem;
-  font-weight: 800;
-  font-size: 0.85rem;
-}
 .dinner-card .join-box p { color: #ffffff; }
 
 /* Team page: label/value rows */

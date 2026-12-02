@@ -25,7 +25,6 @@
           </ul>
           <div class="facts">
             <p>After-party: {{ dinner.after_party_name }}</p>
-            <p><span class="spots">{% if dinner.spots_left %}{{ dinner.spots_left }} spot{{ dinner.spots_left|pluralize }} left{% else %}Full{% endif %}</span></p>
           </div>
           <div class="card-action">
             <a class="btn-light" href="{% url 'dinners:detail' dinner.pk %}" role="button">See the dinner</a>
