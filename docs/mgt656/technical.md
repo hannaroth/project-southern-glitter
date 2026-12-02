@@ -4,13 +4,13 @@ Team southern-glitter, running-dinner app. Repo: `hannaroth/project-southern-gli
 
 This file is updated every sprint. Each item says what it is, where the code lives, the pull requests, how to see it working, and how it handles failure.
 
-| # | Item | Course category | Status (Sprint 2) |
+| # | Item | Course category | Status (Sprint 3) |
 |---|---|---|---|
 | 1 | CI: tests and linting on every pull request, merge blocked on failure | Delivery | Done |
 | 2 | CD: `main` deploys staging automatically; a deliberate step promotes to production | Delivery | Done (PR #55); production live since Nov 17 |
 | 3 | Importing external data: recipes from TheMealDB | Backend | Done |
 | 4 | Structured LLM output that drives app behavior: AI dish ideas | AI | Done (PR #49, merged) |
-| 5 | Structured LLM output that drives app behavior: AI matching of teams, checked by our own rules | AI | Started in Sprint 3: rules, fallback, coordinates and AI proposal merged (#67, #73, #74); admin page in review (#72); evaluation set planned for Sprint 4 (#34) |
+| 5 | Structured LLM output that drives app behavior: AI matching of teams, checked by our own rules | AI | Working end to end in Sprint 3: rules, fallback, coordinates, AI proposal, admin plan page and the participants' My Dinner page are merged (#67, #70, #72, #73, #74, #78); evaluation set planned for Sprint 4 (#34) |
 
 ## 1. CI: tests and linting on every pull request, merge blocked on failure
 
@@ -107,7 +107,7 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 - Add per-user AI usage limits.
 - Add an evaluation set of fixed cases run like tests, checking the AI's choices respect restrictions.
 
-## 5. Structured LLM output that drives app behavior: AI matching of teams (started)
+## 5. Structured LLM output that drives app behavior: AI matching of teams
 
 **What it is.** The core of a running dinner: deciding, for every team, which course it hosts and at which two other homes it eats, so that no two teams meet twice. The AI proposes the evening; our own code decides whether the proposal is allowed.
 
@@ -116,7 +116,7 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
    - every team hosts once and is a guest twice;
    - no two teams meet twice.
 
-   It never raises on malformed input, so it is safe on parsed LLM JSON (hardening in PR #70, in review).
+   It never raises on malformed input, so it is safe on parsed LLM JSON (hardening in PR #70).
 2. **A fallback that is always valid.** `fallback_plan` seats teams by a fixed rotation whose offsets provably never repeat a meeting for any multiple of 3 from 9 up (proof in the code comment; tested for 9 to 60), honouring preferred courses where there is room.
 3. **Coordinates and distances (external data).**
    - At sign-up each team's address is looked up once through OpenStreetMap Nominatim, after the database commit and outside the dinner lock.
@@ -125,18 +125,24 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
    - A strict parser and then `check_plan` validate the reply.
    - A broken plan is sent back once with its violations.
    - If it fails again, or the AI errors or times out, the fallback is used and the notes say why.
+5. **Admin and participant pages.**
+   - Admins open `/dinners/<pk>/plan/`. "Make plan" calls `propose_plan` and saves a draft that shows whether it came from the AI or the fallback. Publishing locks the plan.
+   - Participants open `/dinners/<pk>/my-dinner/` (linked from the team page as "See our evening"). It shows their three stops. A host's address appears only to the teams eating there, from `ADDRESS_REVEAL_MINUTES` (default 30) before that course, with a Leaflet map.
 
 **Files.**
-- `matching/rules.py`, `matching/distances.py`, `matching/ai.py`;
+- `matching/rules.py`, `matching/distances.py`, `matching/ai.py`, `matching/services.py`, `matching/views.py`, `matching/evening.py`;
+- `matching/models.py` (`MatchPlan`, `Stop`) and migration `matching/0001_initial`;
+- templates `templates/matching/plan.html` and `my_dinner.html`;
 - `teams/geocode.py` and `teams/management/commands/geocode_teams.py`;
 - migration `teams/0002_team_coordinates`;
-- tests in `matching/tests/test_rules.py`, `test_distances.py`, `test_ai.py` and `teams/tests/test_geocode.py`.
+- tests in `matching/tests/test_rules.py`, `test_distances.py`, `test_ai.py`, `test_plan.py`, `test_my_dinner.py` and `teams/tests/test_geocode.py`.
 
 **Pull requests.**
-- Merged: #67 (rules and fallback, issues #29 and #30), #73 (coordinates and distances, #31 and #32), #74 (AI proposal, #33).
-- In review: #70 (check_plan hardening) and #72 (admin "make plan → review → publish" page, #17).
+- Merged: #67 (rules and fallback, issues #29 and #30), #73 (coordinates and distances, #31 and #32), #74 (AI proposal, #33), #70 (check_plan hardening), #72 (admin "make plan → review → publish" page, #17) and #78 (My Dinner page, #18).
 
-**How to see it working.** Once #72 is merged: log in as the admin grader account and open the plan page of the demo dinner. "Make plan" shows the proposed tables and whether they came from the AI or the fallback.
+**How to see it working.** `seed` creates a dinner called "Matching Demo" with sign-ups closed, 9 complete fake teams (one is `member@example.com`'s) and a published plan.
+- As the admin grader account, open `/dinners/<pk>/plan/` for it (the pk is in the dinner's page address). "Make plan" shows the proposed tables and whether they came from the AI or the fallback.
+- As `member@example.com`, open the team page and click "See our evening" to see the stops, the map and the timed address reveal.
 
 **Failure handling.**
 - Geocoding has a 5-second timeout and an identifying User-Agent. Any failure leaves the coordinates empty and never blocks a sign-up, and the log records the error type only, never the address.
