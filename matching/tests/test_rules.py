@@ -1,6 +1,7 @@
 """#29 rule checker and #30 fallback plan (contract 5.1 of docs/sprint-3-plan.md)."""
 
 import copy
+import random
 from itertools import combinations
 
 from django.test import SimpleTestCase
@@ -78,8 +79,6 @@ class FallbackPreferencesTests(SimpleTestCase):
         self.assertEqual(check_plan(NINE, fallback_plan(NINE, prefs)), [])
 
     def test_valid_with_random_preferences(self):
-        import random
-
         rng = random.Random(656)
         for n in (9, 12, 21, 30, 60):
             teams = list(range(1, n + 1))
@@ -195,3 +194,58 @@ class TeamCountProblemTests(SimpleTestCase):
         self.assertIn("at least 9", team_count_problem(6))
         self.assertIn("Add 2 teams or remove 1", team_count_problem(10))
         self.assertIn("Add 1 team or remove 2", team_count_problem(11))
+
+
+class MalformedInputTests(SimpleTestCase):
+    """check_plan must report, never raise: #33 feeds it parsed LLM JSON."""
+
+    def assertReported(self, plan, text, teams=NINE):
+        try:
+            errors = check_plan(teams, plan)
+        except Exception as exc:  # pragma: no cover - the point of the test
+            self.fail(f"check_plan raised {exc!r}")
+        self.assertTrue(any(text in e for e in errors), errors)
+
+    def test_string_team_id(self):
+        plan = valid_nine()
+        host, guests = plan["starter"][0]
+        plan["starter"][0] = (str(host), guests)
+        self.assertReported(plan, f"{str(host)!r} must be a team id")
+
+    def test_float_and_bool_ids(self):
+        plan = valid_nine()
+        host, (g1, g2) = plan["main"][0]
+        plan["main"][0] = (host, (float(g1), True))
+        self.assertReported(plan, "must be a team id")
+
+    def test_unhashable_id(self):
+        plan = valid_nine()
+        host, (g1, g2) = plan["dessert"][0]
+        plan["dessert"][0] = (host, ([g1], g2))
+        self.assertReported(plan, "must be a team id")
+
+    def test_course_that_is_not_a_list(self):
+        plan = valid_nine()
+        plan["starter"] = 5
+        self.assertReported(plan, "starter: must be a list of tables")
+
+    def test_course_that_is_a_dict(self):
+        plan = valid_nine()
+        plan["starter"] = {"host": 1}
+        self.assertReported(plan, "starter: must be a list of tables")
+
+    def test_team_list_with_strings(self):
+        self.assertReported(valid_nine(), "not team ids", teams=[str(t) for t in NINE])
+
+    def test_team_list_not_iterable(self):
+        self.assertReported(valid_nine(), "must be a list of team ids", teams=5)
+
+    def test_json_style_lists_still_valid(self):
+        # JSON has no tuples: [host, [guest, guest]] must work the same as tuples.
+        plan = {c: [[h, list(g)] for h, g in tables] for c, tables in valid_nine().items()}
+        self.assertEqual(check_plan(NINE, plan), [])
+
+
+class FallbackIteratorTests(SimpleTestCase):
+    def test_accepts_an_iterator(self):
+        self.assertEqual(fallback_plan(iter(NINE)), fallback_plan(NINE))

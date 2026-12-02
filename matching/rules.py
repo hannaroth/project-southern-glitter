@@ -36,15 +36,28 @@ def team_count_problem(n: int) -> str | None:
     return None
 
 
+def _is_team_id(value) -> bool:
+    """Team ids are plain ints; bools, strings and floats from LLM JSON are rejected."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def check_plan(team_ids: Sequence[int], plan: Plan) -> list[str]:
     """Human-readable rule violations; an empty list means the plan is valid.
 
     Rules: at least 9 teams and a multiple of 3; each course has n/3 tables of
     one host and two guests; every team hosts exactly one course and is a guest
     at the other two; only known teams appear; no two teams meet twice.
+    Never raises: malformed input (e.g. parsed LLM JSON with string ids or a
+    course that isn't a list) is reported as a violation.
     """
-    teams = list(team_ids)
     errors = []
+    try:
+        teams = list(team_ids)
+    except TypeError:
+        return ["The team list must be a list of team ids."]
+    bad_ids = [t for t in teams if not _is_team_id(t)]
+    if bad_ids:
+        return [f"The team list contains values that are not team ids: {bad_ids[:5]!r}."]
     if len(set(teams)) != len(teams):
         errors.append("The team list contains duplicates.")
     problem = team_count_problem(len(set(teams)))
@@ -67,6 +80,9 @@ def check_plan(team_ids: Sequence[int], plan: Plan) -> list[str]:
         tables = plan.get(course)
         if tables is None:
             continue
+        if not isinstance(tables, (list, tuple)):
+            errors.append(f"{course}: must be a list of tables.")
+            continue
         expected_tables = len(known) // 3
         if len(tables) != expected_tables:
             errors.append(f"{course}: {len(tables)} tables, expected {expected_tables}.")
@@ -81,6 +97,11 @@ def check_plan(team_ids: Sequence[int], plan: Plan) -> list[str]:
             if len(guests) != 2:
                 errors.append(f"{course} table {index}: needs exactly 2 guests, has {len(guests)}.")
             people = (host, *guests)
+            not_ids = [p for p in people if not _is_team_id(p)]
+            if not_ids:
+                for p in not_ids:
+                    errors.append(f"{course} table {index}: {p!r} must be a team id (a whole number).")
+                continue
             for team in people:
                 if team not in known:
                     errors.append(f"{course} table {index}: unknown team {team!r}.")
@@ -145,8 +166,9 @@ def fallback_plan(team_ids: Sequence[int], preferences: Mapping[int, str] | None
     that course still has room, in team-id order; everyone else fills the gaps.
     Raises ValueError unless there are at least 9 distinct teams, a multiple of 3.
     """
-    teams = sorted(set(team_ids))
-    if len(teams) != len(list(team_ids)):
+    ids = list(team_ids)  # read once, so iterators work too
+    teams = sorted(set(ids))
+    if len(teams) != len(ids):
         raise ValueError("The team list contains duplicates.")
     problem = team_count_problem(len(teams))
     if problem:
