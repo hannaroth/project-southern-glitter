@@ -53,4 +53,8 @@
   {% if team.status != "cancelled" %}{% if user.is_authenticated and user.pk == team.creator_id or user.is_authenticated and user.pk == team.partner_id %}
     <p><a href="{% url 'recipes:dish_ideas' pk=dinner.pk %}" role="button">Get dish ideas</a></p>
   {% endif %}{% endif %}
+  {% if can_cancel %}
+    <p><a href="{% url 'teams:cancel' team.pk %}" class="secondary">Cancel our sign-up</a>
+      <small>(possible until {{ dinner.signup_deadline|date:"D, M j, g:i A" }})</small></p>
+  {% endif %}
 {% endblock %}

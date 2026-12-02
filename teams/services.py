@@ -79,3 +79,32 @@ def accept_refusal(user, team):
     if active_team_for(user, team.dinner):
         return "You already have a team for this dinner, so you can't join another one."
     return None
+
+
+def promote_waitlist(dinner):
+    """Move waitlisted teams up, in sign-up order, while the dinner has free spots (#15).
+
+    Returns the teams that became REGISTERED. Call it inside a transaction that
+    has locked the dinner row, like sign-up and cancel do.
+    """
+    promoted = []
+    free = dinner.team_cap - registered_count(dinner)
+    if free <= 0:
+        return promoted
+    waiting = Team.objects.filter(dinner=dinner, status=Team.Status.WAITLISTED).order_by("created_at", "id")
+    for team in waiting[:free]:
+        team.status = Team.Status.REGISTERED
+        team.save(update_fields=["status"])
+        promoted.append(team)
+    return promoted
+
+
+def cancel_refusal(user, team):
+    """Why `user` may not cancel `team`, or None if they may (#15)."""
+    if not team.is_member(user):
+        return "Only the two members of a team can cancel it."
+    if team.status == Team.Status.CANCELLED:
+        return "This team has already cancelled."
+    if not signups_open(team.dinner):
+        return "Sign-ups for this dinner are closed, so the team can no longer cancel here. Please contact the organizers."
+    return None

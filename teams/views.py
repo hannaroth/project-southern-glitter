@@ -16,7 +16,9 @@ from .services import (
     active_team_for,
     assign_status,
     can_see_address,
+    cancel_refusal,
     is_full,
+    promote_waitlist,
     signups_open,
     waitlist_position,
 )
@@ -97,6 +99,7 @@ def detail(request, pk):
             "invite_url": invite_url,
             "signups_open": signups_open(team.dinner),
             "waitlist_position": waitlist_position(team),
+            "can_cancel": cancel_refusal(request.user, team) is None,
         },
     )
 
@@ -129,3 +132,34 @@ def accept(request, token):
     if refusal:
         context["own_team"] = active_team_for(request.user, team.dinner)
     return render(request, "teams/accept.html", context)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def cancel(request, pk):
+    """Either partner cancels their team until sign-ups close; the first waitlisted team moves up (#15)."""
+    team = get_object_or_404(Team.objects.select_related("dinner", "creator", "partner"), pk=pk)
+    if not team.is_member(request.user):
+        raise Http404
+
+    if request.method == "POST":
+        with transaction.atomic():
+            # Same lock as sign-up and invite accept, so a cancel and a sign-up can't race for a spot.
+            dinner = Dinner.objects.select_for_update().get(pk=team.dinner_id)
+            team = Team.objects.select_related("dinner").get(pk=team.pk)
+            refusal = cancel_refusal(request.user, team)
+            if refusal is None:
+                team.status = Team.Status.CANCELLED
+                team.save(update_fields=["status"])
+                promote_waitlist(dinner)
+        if refusal is None:
+            messages.success(request, f"Your team's sign-up for {dinner.title} is cancelled.")
+            return redirect("dinners:detail", pk=dinner.pk)
+        messages.error(request, refusal)
+        return redirect("teams:detail", pk=team.pk)
+
+    refusal = cancel_refusal(request.user, team)
+    if refusal:
+        messages.error(request, refusal)
+        return redirect("teams:detail", pk=team.pk)
+    return render(request, "teams/cancel.html", {"team": team, "dinner": team.dinner})
