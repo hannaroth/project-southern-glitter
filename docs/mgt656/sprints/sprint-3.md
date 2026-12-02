@@ -14,7 +14,7 @@
 - **My Dinner page with the timed address reveal and map:** #18, PR #78. Each team sees its three stops, the guests' diets for the course it hosts, the after-party and a Leaflet map. Other hosts' addresses appear only to the teams eating there, from 30 minutes before each course.
 - **Cancel before the matching:** #15, PR #68. The first waitlisted team moves up.
 - **Gluten tags** for breads, pasta shapes and grains: #64, PR #69.
-- **Look and feel:** #52, PR #71 (header, colours, navigation) and PR #79 (dinner cards with course times and spots left, form cards, a one-row phone header). Screenshots are in `docs/mgt656/sprints/img/`.
+- **Look and feel:** #52, PR #71 (header, colours, navigation) and PR #79 (dinner cards with course times, form cards, a one-row phone header). Screenshots are in `docs/mgt656/sprints/img/`.
 - Also: the Sprint 3 plan, contracts and decisions (PR #66) and `technical.md` with AI matching as technical-challenge item 5 (#43, PR #75).
 
 ## What works on staging and production now
