@@ -128,7 +128,8 @@ class DerivedVegetarianTests(SimpleTestCase):
         crumble = ("Bramley Apples", "Granny Smith Apples", "Plain Flour", "Butter", "Demerara Sugar")
         rice_pudding = ("Pudding Rice", "Milk", "Double Cream", "Caster Sugar", "Nutmeg")
         roasted = ("Sweet Potatoes", "Spring Onions", "Red Pepper", "Olive Oil", "Sea Salt")
-        self.assertEqual(tags("Starter", *bruschetta), ["vegetarian"])
+        # Ciabatta contains gluten; before #64 this recipe was wrongly tagged vegetarian only.
+        self.assertEqual(tags("Starter", *bruschetta), ["vegetarian", "contains_gluten"])
         self.assertEqual(tags("Starter", *hummus), ["vegetarian"])
         self.assertEqual(tags("Side", *veg_side), ["vegetarian"])
         self.assertIn("vegetarian", tags("Starter", *tomato_soup))
@@ -200,3 +201,98 @@ class RetagMigrationTests(TestCase):
         meaty.refresh_from_db()
         self.assertEqual(starter.diet_tags, ["vegetarian"])
         self.assertEqual(meaty.diet_tags, [])
+
+
+class GlutenKeywordsTests(SimpleTestCase):
+    """#64: these were missed before and could be suggested to a gluten-free dinner."""
+
+    MISSED = [
+        "Ciabatta", "Sourdough", "Focaccia", "Brioche", "Bagel", "Crumpet", "Muffin", "Orzo",
+        "Fusilli", "Farfalle", "Rigatoni", "Pappardelle", "Spelt", "Ravioli", "Gyoza",
+        "Wonton Wrappers", "Udon", "Ramen", "Shortbread", "Pizza Base", "Breadsticks",
+    ]
+    STILL_TAGGED = [
+        "Baguette", "Bread", "Pasta", "Couscous", "Bulgur", "Noodles", "Breadcrumbs", "Pastry",
+        "Biscuits", "Pitta Bread", "Tortilla", "Semolina", "Panko", "Crackers", "Soy Sauce", "Bun",
+    ]
+
+    def test_previously_missed_items_are_tagged(self):
+        for name in self.MISSED:
+            with self.subTest(name=name):
+                self.assertIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_previously_tagged_items_still_tagged(self):
+        for name in self.STILL_TAGGED:
+            with self.subTest(name=name):
+                self.assertIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_gluten_free_versions_and_cornflour_are_not_tagged(self):
+        for name in ("Cornflour", "Gluten-Free Ciabatta", "Gluten free orzo", "Rice", "Potatoes", "Polenta"):
+            with self.subTest(name=name):
+                self.assertNotIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_new_words_do_not_match_inside_other_words(self):
+        # "roti" and "spelt" are whole-word matches only.
+        for name in ("Rotisserie Chicken", "Misspelt Label"):
+            with self.subTest(name=name):
+                self.assertNotIn("contains_gluten", tags("Chicken", name))
+
+
+class GlutenReviewFollowUpTests(SimpleTestCase):
+    """Nicola's review of #69: example shapes, the extra keywords, and gluten-free flours and noodles."""
+
+    EXAMPLE_SHAPES = [
+        "Penne", "Spaghetti", "Linguine", "Tagliatelle", "Lasagne Sheets", "Macaroni", "Gnocchi",
+        "Naan Bread", "Chapati", "Croissant", "Crumble Mix",
+    ]
+    EXTRA_KEYWORDS = [
+        "Pretzel", "Roti", "Paratha", "Orecchiette", "Cannelloni", "Tortellini", "Farro", "Freekeh",
+        "Oatmeal", "Soba Noodles",
+    ]
+    GLUTEN_FREE = [
+        "Rice Flour", "Rice Noodles", "Brown Rice Flour", "Rice Vermicelli", "Rice Paper",
+        "Buckwheat", "Buckwheat Flour", "Buckwheat Noodles", "Cornflour", "Corn Flour",
+        "Tapioca Flour", "Almond Flour", "Chickpea Flour", "Gram Flour", "Coconut Flour",
+        "Corn Tortillas", "Glass Noodles", "Polenta", "Gluten-Free Pasta", "Gluten free bread",
+    ]
+
+    def test_issue_example_shapes_are_tagged(self):
+        for name in self.EXAMPLE_SHAPES:
+            with self.subTest(name=name):
+                self.assertIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_extra_keywords_are_tagged(self):
+        for name in self.EXTRA_KEYWORDS:
+            with self.subTest(name=name):
+                self.assertIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_gluten_free_flours_and_noodles_are_not_tagged(self):
+        for name in self.GLUTEN_FREE:
+            with self.subTest(name=name):
+                self.assertNotIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_wheat_versions_are_still_tagged(self):
+        # The override removes only the gluten-free phrase, not the word on its own.
+        for name in ("Plain Flour", "Egg Noodles", "Flour Tortillas", "Wholemeal Flour"):
+            with self.subTest(name=name):
+                self.assertIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_gluten_free_item_does_not_hide_a_gluten_item(self):
+        self.assertIn("contains_gluten", tags("Miscellaneous", "Rice Flour", "Plain Flour"))
+
+
+class GlutenRetagMigrationTests(TestCase):
+    def test_migration_retags_existing_recipes(self):
+        import importlib
+
+        from django.apps import apps as django_apps
+
+        recipe = Recipe.objects.create(
+            external_id="99999", title="Sourdough toast", category="Breakfast", course="starter",
+            instructions="Toast it.",
+            ingredients=[{"name": "Sourdough", "measure": "2 slices"}], diet_tags=["vegetarian"],
+        )
+        migration = importlib.import_module("recipes.migrations.0003_retag_gluten_keywords")
+        migration.recompute_diet_tags(django_apps, None)
+        recipe.refresh_from_db()
+        self.assertIn("contains_gluten", recipe.diet_tags)

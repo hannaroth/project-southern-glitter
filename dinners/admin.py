@@ -10,6 +10,6 @@ class DinnerAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Basics", {"fields": ("title", "theme", "date")}),
         ("Course times", {"fields": ("starter_time", "main_time", "dessert_time")}),
-        ("After-party", {"fields": ("after_party_name", "after_party_address")}),
+        ("After-party", {"fields": ("after_party_name", "after_party_address", "after_party_latitude", "after_party_longitude")}),
         ("Sign-ups", {"fields": ("team_cap", "signup_deadline")}),
     )

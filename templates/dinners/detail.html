@@ -12,21 +12,26 @@
 
 {% block content %}
   <p><a href="{% url 'home' %}">&larr; All dinners</a></p>
-  <article>
+  <article class="dinner-card">
     <header>
+      <span class="kicker">{{ dinner.date|date:"l, F j, Y" }}</span>
       <h1>{{ dinner.title }}</h1>
-      <p><strong>{{ dinner.date|date:"l, F j, Y" }}</strong></p>
     </header>
-    <p><strong>Theme:</strong> {{ dinner.theme }}</p>
-    <ul>
-      <li>Starter: {{ dinner.starter_time|time:"g:i A" }}</li>
-      <li>Main: {{ dinner.main_time|time:"g:i A" }}</li>
-      <li>Dessert: {{ dinner.dessert_time|time:"g:i A" }}</li>
+    <p class="theme"><strong>Theme:</strong> {{ dinner.theme }}</p>
+    <ul class="course-times" aria-label="Course times">
+      <li><small>Starter</small>{{ dinner.starter_time|time:"g:i A" }}</li>
+      <li><small>Main</small>{{ dinner.main_time|time:"g:i A" }}</li>
+      <li><small>Dessert</small>{{ dinner.dessert_time|time:"g:i A" }}</li>
     </ul>
-    <p><strong>After-party:</strong> {{ dinner.after_party_name }}</p>
+    <div class="facts">
+      <p><strong>After-party:</strong> {{ dinner.after_party_name }}</p>
+    </div>
     <p><small>Up to {{ dinner.team_cap }} teams of two. Each team hosts one course at home and eats the other two at other teams' homes.</small></p>
+    {% if user.is_staff %}
+      <p id="staff-plan-link"><a href="{% url 'matching:plan' dinner.pk %}">Matching plan (admin)</a></p>
+    {% endif %}
 
-    <footer id="join">
+    <footer id="join" class="join-box">
       {% if is_past %}
         <p>This dinner has already happened.</p>
       {% elif signups_closed %}
@@ -35,14 +40,14 @@
         {% block join %}
           <p>Sign-ups close {{ dinner.signup_deadline|date:"D, M j, g:i A" }}.</p>
           {% if my_team %}
-            <a href="{% url 'teams:detail' my_team.pk %}" role="button">Your team</a>
+            <a class="btn-light" href="{% url 'teams:detail' my_team.pk %}" role="button">Your team</a>
           {% else %}
-            <a href="{% url 'teams:signup' dinner.pk %}" role="button">Sign up as a team</a>
+            <a class="btn-light" href="{% url 'teams:signup' dinner.pk %}" role="button">Sign up as a team</a>
           {% endif %}
         {% endblock %}
       {% else %}
         <p>Sign-ups close {{ dinner.signup_deadline|date:"D, M j, g:i A" }}.</p>
-        <a href="{{ login_url }}" role="button">Log in to join</a>
+        <a class="btn-light" href="{{ login_url }}" role="button">Log in to join</a>
       {% endif %}
     </footer>
   </article>
