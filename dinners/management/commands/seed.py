@@ -4,6 +4,10 @@ Passwords come from SEED_ADMIN_PASSWORD and SEED_MEMBER_PASSWORD, never from the
 On a re-run, accounts (found by email) get the env password and the seeded role flags
 again; dinners (found by title) keep a date that is still today or later and are moved
 to a new upcoming date once theirs has passed. Nothing is duplicated.
+
+It also seeds "Matching Demo" (#17): a dinner with closed sign-ups, 9 complete registered
+teams of fake @example.com users (one of them is member@example.com's team) and a
+published fallback plan. The fake users have no usable password.
 """
 
 import os
@@ -15,6 +19,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from dinners.models import Dinner
+from matching.models import MatchPlan, save_plan
+from matching.rules import check_plan, fallback_plan
+from matching.services import matched_teams, publish_plan, published_plan
+from teams.models import Team
+
+DEMO_PLAN_NOTE = "Demo plan made with the fixed rotation when the demo data was seeded."
 
 ACCOUNTS = [
     {
@@ -42,6 +52,24 @@ DINNERS = [
     ("No Theme, Just Dinner", "Cook whatever you love", "Place to be announced", "300 Sample Road, New Haven, CT 06520", 9, 28),
 ]
 
+# A dinner whose sign-ups are closed, with 9 complete teams and a published plan (#17),
+# so graders can open the plan page and the member's evening straight away.
+DEMO_TITLE = "Matching Demo"
+DEMO_THEME = "A finished sign-up with a published plan"
+DEMO_AFTER_PARTY = ("Demo after-party", "400 Placeholder Lane, New Haven, CT 06510")
+# (creator email, creator first name, partner email, partner first name, address, course, diets)
+DEMO_TEAMS = [
+    ("member@example.com", None, "demo.partner01@example.com", "Mia", "11 Demo Street, New Haven, CT 06511", "starter", ["vegetarian"]),
+    ("demo.host02@example.com", "Ben", "demo.partner02@example.com", "Cleo", "22 Demo Street, New Haven, CT 06511", "main", []),
+    ("demo.host03@example.com", "Dev", "demo.partner03@example.com", "Ella", "33 Demo Street, New Haven, CT 06511", "dessert", ["gluten_free"]),
+    ("demo.host04@example.com", "Finn", "demo.partner04@example.com", "Gia", "44 Example Avenue, New Haven, CT 06510", "no_preference", []),
+    ("demo.host05@example.com", "Hugo", "demo.partner05@example.com", "Ivy", "55 Example Avenue, New Haven, CT 06510", "starter", ["vegan"]),
+    ("demo.host06@example.com", "Jay", "demo.partner06@example.com", "Kim", "66 Example Avenue, New Haven, CT 06510", "main", ["nut_allergy"]),
+    ("demo.host07@example.com", "Leo", "demo.partner07@example.com", "Mara", "77 Sample Road, New Haven, CT 06520", "dessert", []),
+    ("demo.host08@example.com", "Nico", "demo.partner08@example.com", "Ola", "88 Sample Road, New Haven, CT 06520", "no_preference", ["dairy_free"]),
+    ("demo.host09@example.com", "Pia", "demo.partner09@example.com", "Quinn", "99 Sample Road, New Haven, CT 06520", "no_preference", []),
+]
+
 STARTER_TIME = time(18, 0)
 MAIN_TIME = time(19, 30)
 DESSERT_TIME = time(21, 0)
@@ -60,7 +88,7 @@ def first_dinner_date(today):
 
 
 class Command(BaseCommand):
-    help = "Create the grader accounts and three upcoming demo dinners (safe to run twice)."
+    help = "Create the grader accounts and demo dinners, including a matched one (safe to run twice)."
 
     def handle(self, *args, **options):
         passwords = {a["env"]: os.environ.get(a["env"], "") for a in ACCOUNTS}
@@ -76,6 +104,7 @@ class Command(BaseCommand):
             base = first_dinner_date(timezone.localdate())
             for title, theme, name, address, cap, offset in DINNERS:
                 self.seed_dinner(title, theme, name, address, cap, base + timedelta(days=offset))
+            self.seed_matching_demo(base)
 
     def seed_user(self, account, password):
         User = get_user_model()
@@ -134,3 +163,84 @@ class Command(BaseCommand):
         if changed:
             dinner.save()
         self.stdout.write(f"{title}: {'updated' if changed else 'unchanged'}")
+
+    def seed_matching_demo(self, new_date):
+        """The "Matching Demo" dinner: closed sign-ups, 9 complete teams, a published plan."""
+        dinner = Dinner.objects.filter(title=DEMO_TITLE).order_by("pk").first()
+        # Sign-ups closed yesterday at 23:59, so the demo looks like a finished sign-up.
+        closed = timezone.make_aware(datetime.combine(timezone.localdate() - timedelta(days=1), time(23, 59)))
+        values = {
+            "theme": DEMO_THEME,
+            "starter_time": STARTER_TIME,
+            "main_time": MAIN_TIME,
+            "dessert_time": DESSERT_TIME,
+            "after_party_name": DEMO_AFTER_PARTY[0],
+            "after_party_address": DEMO_AFTER_PARTY[1],
+            "team_cap": len(DEMO_TEAMS),
+        }
+        if dinner is None:
+            dinner = Dinner.objects.create(title=DEMO_TITLE, date=new_date, signup_deadline=closed, **values)
+            changed = True
+        else:
+            if dinner.date < timezone.localdate():
+                values["date"] = new_date
+            if dinner.signup_deadline > timezone.now():
+                values["signup_deadline"] = closed
+            changed = False
+            for field, value in values.items():
+                if getattr(dinner, field) != value:
+                    setattr(dinner, field, value)
+                    changed = True
+            if changed:
+                dinner.save()
+
+        for creator_email, creator_name, partner_email, partner_name, address, course, diets in DEMO_TEAMS:
+            creator = self.demo_user(creator_email, creator_name)
+            partner = self.demo_user(partner_email, partner_name)
+            changed |= self.demo_team(dinner, creator, partner, address, course, diets)
+        changed |= self.demo_plan(dinner)
+        self.stdout.write(f"{DEMO_TITLE}: {'updated' if changed else 'unchanged'}")
+
+    def demo_user(self, email, first_name):
+        """A fake demo participant who can't log in (no usable password); grader accounts are left as they are."""
+        User = get_user_model()
+        user = User.objects.filter(email=email).first()
+        if user is None:
+            user = User.objects.create_user(email, None, first_name=first_name, last_name="Demo")
+        return user
+
+    def demo_team(self, dinner, creator, partner, address, course, diets):
+        """Make sure `creator` has a complete, registered team for the demo dinner."""
+        team = Team.objects.filter(dinner=dinner, creator=creator).order_by("pk").first()
+        values = {
+            "partner": partner,
+            "address": address,
+            "preferred_course": course,
+            "dietary_restrictions": diets,
+            "status": Team.Status.REGISTERED,
+            "cancelled_at": None,
+        }
+        if team is None:
+            Team.objects.create(dinner=dinner, creator=creator, **values)
+            return True
+        changed = False
+        for field, value in values.items():
+            if getattr(team, field) != value:
+                setattr(team, field, value)
+                changed = True
+        if changed:
+            team.save()
+        return changed
+
+    def demo_plan(self, dinner):
+        """Keep one valid published fallback plan; make a new one if it is missing or out of date."""
+        team_ids = list(matched_teams(dinner).values_list("pk", flat=True))
+        plan = published_plan(dinner)
+        if plan is not None and not check_plan(team_ids, plan.as_plan()):
+            return False
+        MatchPlan.objects.filter(dinner=dinner).delete()
+        # The fixed rotation, never the AI, so a deploy never calls OpenRouter.
+        preferences = dict(matched_teams(dinner).values_list("pk", "preferred_course"))
+        save_plan(dinner, fallback_plan(team_ids, preferences), MatchPlan.Source.FALLBACK, DEMO_PLAN_NOTE)
+        publish_plan(dinner)
+        return True
