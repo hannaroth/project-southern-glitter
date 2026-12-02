@@ -140,8 +140,8 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 **Pull requests.**
 - Merged: #67 (rules and fallback, issues #29 and #30), #73 (coordinates and distances, #31 and #32), #74 (AI proposal, #33), #70 (check_plan hardening), #72 (admin "make plan → review → publish" page, #17) and #78 (My Dinner page, #18).
 
-**How to see it working.** `seed` creates a dinner called "Matching Demo" with sign-ups closed, 9 complete fake teams (one is `member@example.com`'s) and a published plan.
-- As the admin grader account, open `/dinners/<pk>/plan/` for it (the pk is in the dinner's page address). "Make plan" shows the proposed tables and whether they came from the AI or the fallback.
+**How to see it working.** `seed` creates a dinner called "Matching Demo" with sign-ups closed and 9 complete fake teams (one is `member@example.com`'s). If the dinner has no plan yet, the seed publishes one from the fallback rotation, so a deploy never calls the AI. On staging, the published demo plan was made by the AI on Dec 2: its plan page says "Source: AI proposal".
+- As the admin grader account, open `/dinners/<pk>/plan/` (the pk is in the dinner's page address) to see the plan and its source. A published plan is locked. To try "Make plan" yourself, first delete the plan under Admin → Match plans. The new draft shows whether it came from the AI or the fallback, and Publish locks it again.
 - As `member@example.com`, open the team page and click "See our evening" to see the stops, the map and the timed address reveal.
 
 **Failure handling.**
@@ -149,6 +149,8 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 - AI matching has a 20-second timeout per call and 25 seconds for both attempts, so a slow AI stays under the server's 30-second limit.
 - Bad JSON, wrong ids or broken rules lead to one retry, then the fallback.
 - Too few teams, or a count that isn't a multiple of 3, gives a clear message without calling the AI.
+
+**Model choice (Dec 2).** With `google/gemini-2.5-flash-lite`, the AI's plans broke our rules in 2 of 2 tries on staging, so the fallback was always used. With `anthropic/claude-haiku-5.5`, every try gave a valid plan within the time limit, and dish ideas still worked. Both environments now use Haiku through `OPENROUTER_MODEL`, at about the same price. The evaluation set (#34) will measure this systematically.
 
 **Next steps (Sprint 4).**
 - An evaluation set of fixed team scenarios run like tests (#34), measuring how often the AI's plan is valid and how far teams walk compared with the fallback.
