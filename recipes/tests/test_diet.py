@@ -238,6 +238,49 @@ class GlutenKeywordsTests(SimpleTestCase):
                 self.assertNotIn("contains_gluten", tags("Chicken", name))
 
 
+class GlutenReviewFollowUpTests(SimpleTestCase):
+    """Nicola's review of #69: example shapes, the extra keywords, and gluten-free flours and noodles."""
+
+    EXAMPLE_SHAPES = [
+        "Penne", "Spaghetti", "Linguine", "Tagliatelle", "Lasagne Sheets", "Macaroni", "Gnocchi",
+        "Naan Bread", "Chapati", "Croissant", "Crumble Mix",
+    ]
+    EXTRA_KEYWORDS = [
+        "Pretzel", "Roti", "Paratha", "Orecchiette", "Cannelloni", "Tortellini", "Farro", "Freekeh",
+        "Oatmeal", "Soba Noodles",
+    ]
+    GLUTEN_FREE = [
+        "Rice Flour", "Rice Noodles", "Brown Rice Flour", "Rice Vermicelli", "Rice Paper",
+        "Buckwheat", "Buckwheat Flour", "Buckwheat Noodles", "Cornflour", "Corn Flour",
+        "Tapioca Flour", "Almond Flour", "Chickpea Flour", "Gram Flour", "Coconut Flour",
+        "Corn Tortillas", "Glass Noodles", "Polenta", "Gluten-Free Pasta", "Gluten free bread",
+    ]
+
+    def test_issue_example_shapes_are_tagged(self):
+        for name in self.EXAMPLE_SHAPES:
+            with self.subTest(name=name):
+                self.assertIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_extra_keywords_are_tagged(self):
+        for name in self.EXTRA_KEYWORDS:
+            with self.subTest(name=name):
+                self.assertIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_gluten_free_flours_and_noodles_are_not_tagged(self):
+        for name in self.GLUTEN_FREE:
+            with self.subTest(name=name):
+                self.assertNotIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_wheat_versions_are_still_tagged(self):
+        # The override removes only the gluten-free phrase, not the word on its own.
+        for name in ("Plain Flour", "Egg Noodles", "Flour Tortillas", "Wholemeal Flour"):
+            with self.subTest(name=name):
+                self.assertIn("contains_gluten", tags("Miscellaneous", name))
+
+    def test_gluten_free_item_does_not_hide_a_gluten_item(self):
+        self.assertIn("contains_gluten", tags("Miscellaneous", "Rice Flour", "Plain Flour"))
+
+
 class GlutenRetagMigrationTests(TestCase):
     def test_migration_retags_existing_recipes(self):
         import importlib
