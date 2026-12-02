@@ -46,6 +46,23 @@ GLUTEN_KEYWORDS = [
     "cracker", "digestive", "ladyfinger", "sponge", "filo", "phyllo", "puff pastry",
     "soy sauce", "beer", "ale", "stout", "oat", "crouton", "dumpling", "gnocchi",
     "cake", "bun", "roll", "wrap", "batter", "stuffing", "malt",
+    # Added for #64: common breads, pasta shapes, dumpling wrappers and grains the list missed.
+    "ciabatta", "sourdough", "focaccia", "brioche", "bagel", "crumpet", "muffin",
+    "breadstick", "shortbread", "pizza base", "pretzel", "chapati", "roti", "paratha",
+    "orzo", "fusilli", "farfalle", "rigatoni", "pappardelle", "orecchiette", "cannelloni",
+    "ravioli", "tortellini", "spelt", "farro", "freekeh", "gyoza", "wonton", "udon", "ramen",
+    # Added after Nicola's review of #69: the issue's example shapes not yet covered.
+    "crumble", "oatmeal", "soba",
+]
+# Gluten-free phrases removed before the gluten check (#64), so the bare "flour", "noodle" and
+# "tortilla" keywords can't tag them. Buckwheat is not wheat and is gluten-free, so it stays
+# untagged; soba noodles are usually part wheat, so plain "soba" is still tagged (decisions.md).
+GLUTEN_FREE_PHRASES = [
+    "rice flour", "rice noodle", "rice vermicelli", "rice paper", "rice stick",
+    "buckwheat flour", "buckwheat noodle", "buckwheat", "corn flour", "cornflour", "maize flour",
+    "tapioca flour", "almond flour", "chickpea flour", "gram flour", "coconut flour",
+    "potato flour", "corn tortilla", "glass noodle", "cellophane noodle", "sweet potato noodle",
+    "shirataki noodle", "kelp noodle",
 ]
 DAIRY_KEYWORDS = [
     "milk", "cream", "butter", "cheese", "cheddar", "mozzarella", "parmesan", "feta",
@@ -216,6 +233,7 @@ _MEAT_RE = _compile(MEAT_FISH_KEYWORDS)
 _COMPOUND_RE = _compile(SAFE_COMPOUNDS)
 _MEAT_SAFE_RE = re.compile("|".join(re.escape(p) for p in sorted(MEAT_SAFE_PHRASES, key=len, reverse=True)))
 _SAFE_RE = re.compile("|".join(re.escape(p) for p in sorted(SAFE_PHRASES, key=len, reverse=True)))
+_GLUTEN_FREE_RE = _compile(GLUTEN_FREE_PHRASES)
 
 
 def _clean(name, keep=()):
@@ -319,7 +337,8 @@ def derive_diet_tags(category, ingredients):
         tags.append(TAG_VEGETARIAN)
     if vegan:
         tags.append(TAG_VEGAN)
-    if _any(_GLUTEN_RE, names, ("gluten-free", "gluten free")):
+    gluten_names = [_GLUTEN_FREE_RE.sub(" ", (n or "").lower()) for n in names]
+    if _any(_GLUTEN_RE, gluten_names, ("gluten-free", "gluten free")):
         tags.append(TAG_GLUTEN)
     if dairy:
         tags.append(TAG_DAIRY)

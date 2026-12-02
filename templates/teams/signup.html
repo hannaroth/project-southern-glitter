@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Sign up for {{ dinner.title }}{% endblock %}
 {% block content %}
+  <p class="narrow"><a href="{% url 'dinners:detail' dinner.pk %}">&larr; {{ dinner.title }}</a></p>
+  <article class="narrow">
   <h1>Sign up as a team</h1>
   <p><strong>{{ dinner.title }}</strong> · {{ dinner.date|date:"D, M j, Y" }}</p>
   {% if closed %}
@@ -17,4 +19,5 @@
       <button type="submit">Sign up our team</button>
     </form>
   {% endif %}
+  </article>
 {% endblock %}

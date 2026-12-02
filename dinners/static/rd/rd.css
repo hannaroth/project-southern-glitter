@@ -1,0 +1,365 @@
+/* Running Dinner look (#52 part 2), after the team's Lovable prototype:
+   cream page, dark ink outlines, hard offset shadows, colourful dinner cards. */
+
+/* Specificity note: Pico sets its light theme on ":root:not([data-theme=dark])",
+   so our overrides use ":root[data-theme=light]" (same weight, loaded later). */
+:root[data-theme=light] {
+  --rd-yale: #00356b;
+  --rd-yale-light: #286dc0;
+  --rd-accent: #f2a93b;
+  --rd-cream: #fbf3e4;
+  --rd-ink: #1b2130;
+  --rd-tomato: #e0533a;
+  --rd-olive: #6b7f2c;
+  --rd-pink: #e65aa0;
+  --rd-shadow: 5px 5px 0 0 var(--rd-ink);
+  --rd-shadow-sm: 3px 3px 0 0 var(--rd-ink);
+  --rd-shadow-lg: 8px 8px 0 0 var(--rd-ink);
+
+  --pico-font-family-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pico-border-radius: 0.75rem;
+  --pico-background-color: var(--rd-cream);
+  --pico-color: var(--rd-ink);
+  --pico-h1-color: var(--rd-ink);
+  --pico-h2-color: var(--rd-ink);
+  --pico-h3-color: var(--rd-ink);
+  --pico-muted-color: #4f5566;
+  --pico-primary: var(--rd-yale);
+  --pico-primary-background: var(--rd-yale);
+  --pico-primary-border: var(--rd-ink);
+  --pico-primary-underline: rgba(0, 53, 107, 0.4);
+  --pico-primary-hover: var(--rd-yale-light);
+  --pico-primary-hover-background: var(--rd-yale-light);
+  --pico-primary-hover-border: var(--rd-ink);
+  --pico-primary-focus: rgba(40, 109, 192, 0.3);
+  --pico-primary-inverse: #ffffff;
+  --pico-card-background-color: #ffffff;
+  --pico-card-sectioning-background-color: #ffffff;
+  --pico-form-element-border-color: var(--rd-ink);
+  --pico-form-element-background-color: #ffffff;
+}
+
+body { overflow-wrap: anywhere; }
+h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
+
+/* ---------- Header (part 1) ---------- */
+.site-header {
+  background: var(--rd-yale);
+  border-bottom: 4px solid var(--rd-accent);
+  margin-bottom: 2rem;
+}
+.site-header nav { flex-wrap: wrap; }
+.site-header a, .site-header li { color: #ffffff; }
+.site-header a:hover { color: var(--rd-accent); }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: 0.01em;
+}
+.brand-badge {
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--rd-accent);
+  object-fit: contain;
+  padding: 0.15rem;
+}
+.brand small { display: block; font-weight: 400; font-size: 0.75rem; opacity: 0.85; }
+.site-header .nav-links { flex-wrap: wrap; justify-content: flex-end; }
+.site-header .nav-links form { margin: 0; }
+.site-header .nav-links button {
+  margin: 0;
+  padding: 0.35rem 0.9rem;
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: none;
+  background: transparent;
+}
+.site-header .nav-links button:hover { background: var(--rd-accent); border-color: var(--rd-accent); color: var(--rd-yale); }
+.nav-cta {
+  background: var(--rd-accent);
+  color: var(--rd-yale) !important;
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem !important;
+  font-weight: 700;
+  text-decoration: none;
+}
+/* Tap targets (#52 header 2.0): every header link and button is at least 44 px tall. */
+.site-header .brand,
+.site-header .nav-links a,
+.site-header .nav-links button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Phone menu (#52 header 2.0): hidden on laptops, where the full row shows. */
+.site-header .nav-menu { display: none; }
+.site-header .nav-menu details.dropdown > summary:not([role]) {
+  background: transparent;
+  height: auto;
+  color: #ffffff;
+  font-weight: 700;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  padding: 0.4rem 1rem;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.site-header .nav-menu details.dropdown > summary:not([role])::after { filter: brightness(0) invert(1); }
+.site-header .nav-menu details ul {
+  background: #ffffff;
+  border: 3px solid var(--rd-ink);
+  border-radius: 1rem;
+  box-shadow: var(--rd-shadow-sm);
+  min-width: 12rem;
+  padding: 0.3rem 0;
+}
+.site-header .nav-menu details ul li,
+.site-header .nav-menu details ul a { color: var(--rd-ink); direction: ltr; text-align: left; }
+.site-header .nav-menu details ul li { padding: 0; margin: 0; }
+.site-header .nav-menu details ul a { display: block; margin: 0; padding: 0.6rem 1rem; min-height: 44px; }
+.site-header .nav-menu details ul a:hover { background: var(--rd-cream); color: var(--rd-yale); }
+.site-header .nav-menu .menu-greeting { padding: 0.6rem 1rem; font-size: 0.85rem; color: var(--pico-muted-color); }
+.site-header .nav-menu form { margin: 0; }
+.site-header .nav-menu .menu-logout {
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid rgba(27, 33, 48, 0.15);
+  border-radius: 0;
+  color: var(--rd-ink);
+  font-weight: 700;
+  padding: 0.7rem 1rem;
+  min-height: 44px;
+}
+.site-header .nav-menu .menu-logout:hover { background: var(--rd-cream); }
+.site-footer { margin-top: 3rem; padding: 1.5rem 0; text-align: center; font-size: 0.85rem; opacity: 0.75; }
+
+/* ---------- Buttons: pills with an ink outline and a hard shadow ---------- */
+main :is(button, [type=submit], [type=button], [role=button]) {
+  border-radius: 999px;
+  border: 2px solid var(--rd-ink);
+  box-shadow: var(--rd-shadow-sm);
+  font-weight: 700;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+main :is(button, [type=submit], [type=button], [role=button]):hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--rd-shadow);
+}
+main :is(button, [type=submit], [type=button], [role=button]):active { transform: translate(2px, 2px); box-shadow: none; }
+main :is(button, [role=button]).secondary {
+  --pico-background-color: #ffffff;
+  --pico-color: var(--rd-ink);
+  background: #ffffff;
+  color: var(--rd-ink);
+}
+.btn-light {
+  background: #ffffff !important;
+  color: var(--rd-ink) !important;
+}
+main fieldset[role=group] :is(button, [type=button]) { box-shadow: none; white-space: nowrap; width: auto; border-radius: 0 999px 999px 0; }
+main fieldset[role=group] :is(button, [type=button]):hover { transform: none; box-shadow: none; }
+main fieldset[role=group] input { border-radius: 999px 0 0 999px; }
+
+/* ---------- Panels (white cards) and messages ---------- */
+main article {
+  border: 3px solid var(--rd-ink);
+  border-radius: 1.5rem;
+  box-shadow: var(--rd-shadow);
+}
+main article > header,
+main article > footer {
+  background: transparent;
+  border-color: rgba(27, 33, 48, 0.15);
+  border-radius: 0;
+}
+.narrow { max-width: 32rem; margin-inline: auto; }
+main form > button[type=submit],
+main form .actions button[type=submit] { width: auto; padding-inline: 1.6rem; }
+.kicker {
+  display: inline-block;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  font-weight: 800;
+  margin-bottom: 0.4rem;
+}
+.lead { font-size: 1.1rem; }
+.messages article[role=status],
+article.rd-message {
+  background: #fff5d6;
+  box-shadow: var(--rd-shadow-sm);
+  padding: 0.8rem 1.1rem;
+}
+.messages article p { margin: 0; }
+article[role=alert],
+p[role=note] {
+  background: #ffe3dc;
+  border: 3px solid var(--rd-ink);
+  border-radius: 1rem;
+  padding: 0.8rem 1.1rem;
+  box-shadow: var(--rd-shadow-sm);
+}
+.errorlist { color: #b3261e; list-style: none; padding: 0; font-weight: 600; }
+.errorlist li { list-style: none; }
+form .helptext, form small { color: var(--pico-muted-color); }
+
+/* Pico draws radio/checkbox lists as bullets when forms render as_p; tidy them. */
+form ul { padding-left: 0; }
+form ul li { list-style: none; }
+
+/* ---------- Home hero ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+.hero .pill {
+  display: inline-block;
+  background: var(--rd-yale);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.25rem 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hero h1 {
+  font-size: clamp(2.6rem, 9vw, 4.75rem);
+  line-height: 0.95;
+  margin: 0.8rem 0 1rem;
+  font-weight: 900;
+}
+.hero h1 span { display: block; color: var(--rd-tomato); }
+.hero .tagline { font-size: 1.2rem; font-weight: 800; margin-bottom: 0.4rem; }
+.hero-dan {
+  width: clamp(9rem, 26vw, 15rem);
+  height: auto;
+  filter: drop-shadow(6px 6px 0 rgba(27, 33, 48, 0.18));
+}
+.section-title { font-size: clamp(1.8rem, 5vw, 2.6rem); font-weight: 900; }
+.section-title span { color: var(--rd-pink); }
+
+/* ---------- Dinner cards ---------- */
+.dinner-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1.75rem;
+  margin-bottom: 2rem;
+}
+.dinner-card {
+  --card-bg: var(--rd-tomato);
+  --pico-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 1.4rem;
+  background: var(--card-bg);
+  color: #ffffff;
+  border: 3px solid var(--rd-ink);
+  border-radius: 1.5rem;
+  box-shadow: var(--rd-shadow-lg);
+}
+main > .dinner-card { margin-bottom: 2.25rem; }
+.dinner-grid .dinner-card:nth-child(4n+2) { --card-bg: var(--rd-olive); }
+.dinner-grid .dinner-card:nth-child(4n+3) { --card-bg: var(--rd-pink); }
+.dinner-grid .dinner-card:nth-child(4n+4) { --card-bg: var(--rd-yale); }
+.dinner-card h2,
+.dinner-card h1 { color: #ffffff; line-height: 1.05; margin-bottom: 0.6rem; }
+.dinner-card h2 { font-size: 1.9rem; }
+.dinner-card h1 { font-size: clamp(2.2rem, 7vw, 3.2rem); }
+.dinner-card h2 a { color: inherit; text-decoration: none; }
+.dinner-card h2 a:hover { text-decoration: underline; }
+.dinner-card p { margin-bottom: 0.45rem; }
+.dinner-card .theme { opacity: 0.92; }
+.dinner-card .facts { font-weight: 700; font-size: 0.95rem; }
+.dinner-card .facts p { margin-bottom: 0.3rem; }
+.dinner-card .card-action { margin-top: auto; padding-top: 1rem; }
+.dinner-card .card-action [role=button] { width: 100%; }
+.dinner-card a:not([role=button]) { color: #ffffff; }
+
+.course-times {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin: 1rem 0;
+  padding: 0;
+}
+.course-times li {
+  list-style: none;
+  background: #ffffff;
+  color: var(--rd-ink);
+  border: 2px solid var(--rd-ink);
+  border-radius: 1rem;
+  padding: 0.55rem 0.4rem;
+  text-align: center;
+  font-weight: 800;
+  margin: 0;
+}
+.course-times small { display: block; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; }
+.dinner-card .course-times.compact li { padding: 0.35rem 0.2rem; font-size: 0.9rem; }
+
+.dinner-card .join-box p { color: #ffffff; }
+
+/* Team page: label/value rows */
+dl.facts-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.25rem; margin: 0; }
+dl.facts-list dt { font-weight: 800; }
+dl.facts-list dd { margin: 0; }
+.status-badge {
+  display: inline-block;
+  border: 2px solid var(--rd-ink);
+  border-radius: 999px;
+  padding: 0 0.7rem;
+  font-weight: 800;
+  font-size: 0.85rem;
+  background: #d9f2c7;
+}
+.status-badge.waitlisted { background: #fff1b8; }
+.status-badge.cancelled { background: #e6e6e6; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; margin-top: 1.5rem; }
+.actions p { margin: 0; }
+
+/* ---------- Phones (375 px) ---------- */
+@media (max-width: 575px) {
+  /* Header 2.0: one row, small badge left, actions right. */
+  .site-header { margin-bottom: 1.25rem; border-bottom-width: 3px; }
+  .site-header nav { flex-wrap: nowrap; justify-content: space-between; align-items: center; }
+  .site-header nav > ul { margin: 0; }
+  .site-header nav > ul > li { padding-block: 0.5rem; }
+  .brand { font-size: 1.05rem; gap: 0.45rem; }
+  /* Lighter ring around the small badge. */
+  .brand-badge { width: 2.5rem; height: 2.5rem; border: 1.5px solid rgba(242, 169, 59, 0.75); padding: 0.1rem; }
+  .brand small { display: none; }
+  .site-header .nav-links { flex-wrap: nowrap; justify-content: flex-end; }
+  .site-header .nav-links .hide-phone { display: none; }
+  .site-header .nav-links-full { display: none; }
+  .site-header .nav-menu { display: flex; }
+
+  /* Hero: smaller and denser, so the first dinner card shows on the first screen. */
+  .hero { grid-template-columns: 1fr auto; gap: 0.75rem; margin-bottom: 1.5rem; text-align: left; }
+  .hero h1 { font-size: 2.2rem; margin: 0.5rem 0 0.5rem; }
+  .hero .tagline { font-size: 1rem; margin: 0; }
+  .hero .lead { display: none; }
+  .hero-dan { width: 5.75rem; }
+  .section-title { margin-bottom: 1rem; }
+
+  .dinner-grid { grid-template-columns: 1fr; }
+  .dinner-card { box-shadow: var(--rd-shadow); }
+  dl.facts-list { grid-template-columns: 1fr; gap: 0.1rem; }
+  dl.facts-list dd { margin-bottom: 0.6rem; }
+  main article { box-shadow: var(--rd-shadow-sm); }
+}
