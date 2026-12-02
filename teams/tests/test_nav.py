@@ -68,3 +68,37 @@ class BrandLogoTests(TestCase):
         html = self.client.get("/").content.decode()
         header = html[html.index('<header class="site-header">'):html.index("</header>")]
         self.assertFalse([c for c in header if ord(c) >= 0x2190 and c != "·"], header)
+
+
+class PhoneMenuTests(TestCase):
+    """#52 header 2.0: on phones the logged-in links fold into one <details> menu."""
+
+    def menu(self, html):
+        start = html.index('<ul class="nav-menu">')
+        return html[start:html.index("</details>", start)]
+
+    def test_logged_out_has_no_menu(self):
+        html = self.client.get("/").content.decode()
+        self.assertNotIn('class="nav-menu"', html)
+        self.assertIn('href="/login/"', html)
+        self.assertIn('class="nav-cta"', html)
+
+    def test_menu_holds_greeting_links_and_logout(self):
+        admin = make_user("admin@example.com", is_staff=True, first_name="Ada")
+        team = Team.objects.create(dinner=make_dinner(), creator=admin)
+        self.client.force_login(admin)
+        menu = self.menu(self.client.get("/").content.decode())
+        self.assertIn('<details class="dropdown">', menu)
+        self.assertIn("Hi, Ada", menu)
+        self.assertIn('href="/"', menu)
+        self.assertIn(f'href="/teams/{team.pk}/"', menu)
+        self.assertIn('href="/admin/"', menu)
+        self.assertIn('action="/logout/"', menu)
+        self.assertIn("csrfmiddlewaretoken", menu)
+
+    def test_menu_hides_admin_and_team_when_not_applicable(self):
+        self.client.force_login(make_user("solo@example.com"))
+        menu = self.menu(self.client.get("/").content.decode())
+        self.assertNotIn('href="/admin/"', menu)
+        self.assertNotIn("My team", menu)
+        self.assertIn('action="/logout/"', menu)

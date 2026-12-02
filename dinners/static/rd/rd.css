@@ -89,6 +89,51 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.01em; }
   font-weight: 700;
   text-decoration: none;
 }
+/* Phone menu (#52 header 2.0): hidden on laptops, where the full row shows. */
+.site-header .nav-menu { display: none; }
+.site-header .nav-menu details.dropdown > summary:not([role]) {
+  background: transparent;
+  height: auto;
+  color: #ffffff;
+  font-weight: 700;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  padding: 0.4rem 1rem;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.site-header .nav-menu details.dropdown > summary:not([role])::after { filter: brightness(0) invert(1); }
+.site-header .nav-menu details ul {
+  background: #ffffff;
+  border: 3px solid var(--rd-ink);
+  border-radius: 1rem;
+  box-shadow: var(--rd-shadow-sm);
+  min-width: 12rem;
+  padding: 0.3rem 0;
+}
+.site-header .nav-menu details ul li,
+.site-header .nav-menu details ul a { color: var(--rd-ink); direction: ltr; text-align: left; }
+.site-header .nav-menu details ul li { padding: 0; margin: 0; }
+.site-header .nav-menu details ul a { display: block; margin: 0; padding: 0.6rem 1rem; min-height: 44px; }
+.site-header .nav-menu details ul a:hover { background: var(--rd-cream); color: var(--rd-yale); }
+.site-header .nav-menu .menu-greeting { padding: 0.6rem 1rem; font-size: 0.85rem; color: var(--pico-muted-color); }
+.site-header .nav-menu form { margin: 0; }
+.site-header .nav-menu .menu-logout {
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid rgba(27, 33, 48, 0.15);
+  border-radius: 0;
+  color: var(--rd-ink);
+  font-weight: 700;
+  padding: 0.7rem 1rem;
+  min-height: 44px;
+}
+.site-header .nav-menu .menu-logout:hover { background: var(--rd-cream); }
 .site-footer { margin-top: 3rem; padding: 1.5rem 0; text-align: center; font-size: 0.85rem; opacity: 0.75; }
 
 /* ---------- Buttons: pills with an ink outline and a hard shadow ---------- */
@@ -281,11 +326,28 @@ dl.facts-list dd { margin: 0; }
 
 /* ---------- Phones (375 px) ---------- */
 @media (max-width: 575px) {
-  .site-header nav { justify-content: center; }
-  .site-header .nav-links { justify-content: center; }
+  /* Header 2.0: one row, small badge left, actions right. */
+  .site-header { margin-bottom: 1.25rem; border-bottom-width: 3px; }
+  .site-header nav { flex-wrap: nowrap; justify-content: space-between; align-items: center; }
+  .site-header nav > ul { margin: 0; }
+  .site-header nav > ul > li { padding-block: 0.5rem; }
+  .brand { font-size: 1.05rem; gap: 0.45rem; }
+  .brand-badge { width: 2.5rem; height: 2.5rem; border-width: 2px; padding: 0.1rem; }
   .brand small { display: none; }
-  .hero { grid-template-columns: 1fr; text-align: center; }
-  .hero-dan { order: -1; margin-inline: auto; width: 8.5rem; }
+  .site-header .nav-links { flex-wrap: nowrap; justify-content: flex-end; }
+  .site-header .nav-links .hide-phone { display: none; }
+  .site-header .nav-links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .site-header .nav-links-full { display: none; }
+  .site-header .nav-menu { display: flex; }
+
+  /* Hero: smaller and denser, so the first dinner card shows on the first screen. */
+  .hero { grid-template-columns: 1fr auto; gap: 0.75rem; margin-bottom: 1.5rem; text-align: left; }
+  .hero h1 { font-size: 2.2rem; margin: 0.5rem 0 0.5rem; }
+  .hero .tagline { font-size: 1rem; margin: 0; }
+  .hero .lead { display: none; }
+  .hero-dan { width: 5.75rem; }
+  .section-title { margin-bottom: 1rem; }
+
   .dinner-grid { grid-template-columns: 1fr; }
   .dinner-card { box-shadow: var(--rd-shadow); }
   dl.facts-list { grid-template-columns: 1fr; gap: 0.1rem; }

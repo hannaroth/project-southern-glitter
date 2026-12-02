@@ -21,15 +21,9 @@
           </a>
         </li>
       </ul>
-      <ul class="nav-links">
-        <li><a href="{% url 'home' %}">Dinners</a></li>
+      <ul class="nav-links{% if user.is_authenticated %} nav-links-full{% endif %}">
         {% if user.is_authenticated %}
-          {% if current_team %}
-            <li><a href="{% url 'teams:detail' current_team.pk %}">My team</a></li>
-          {% endif %}
-          {% if user.is_staff %}
-            <li><a href="{% url 'admin:index' %}">Admin</a></li>
-          {% endif %}
+          {% include "partials/nav_links.html" %}
           <li>Hi, {{ user.display_name }}</li>
           <li>
             <form method="post" action="{% url 'logout' %}">
@@ -38,10 +32,31 @@
             </form>
           </li>
         {% else %}
+          <li class="hide-phone"><a href="{% url 'home' %}">Dinners</a></li>
           <li><a href="{% url 'login' %}">Log in</a></li>
           <li><a href="{% url 'signup' %}" class="nav-cta">Sign up</a></li>
         {% endif %}
       </ul>
+      {% if user.is_authenticated %}
+        {# Phones: the same links folded into one menu so the header stays a single row. #}
+        <ul class="nav-menu">
+          <li>
+            <details class="dropdown">
+              <summary>Menu</summary>
+              <ul dir="rtl">
+                <li class="menu-greeting">Hi, {{ user.display_name }}</li>
+                {% include "partials/nav_links.html" %}
+                <li>
+                  <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="menu-logout">Log out</button>
+                  </form>
+                </li>
+              </ul>
+            </details>
+          </li>
+        </ul>
+      {% endif %}
     </nav>
   </header>
   <main class="container">
