@@ -12,13 +12,13 @@ from django.utils.html import escape
 from matching.models import MatchPlan, Stop, save_plan
 from matching.rules import COURSES, check_plan, fallback_plan
 from matching.services import (
-    FALLBACK_NOTE,
     PlanError,
     make_plan,
     matched_teams,
     publish_plan,
     team_name,
 )
+from recipes.openrouter import MissingAPIKey
 from teams.models import Team
 from teams.tests.helpers import make_dinner, make_user
 
@@ -46,6 +46,16 @@ def make_teams(dinner, n, **kw):
 
 def ids(teams):
     return [team.pk for team in teams]
+
+
+class NoAITestCase(TestCase):
+    """Tests never call OpenRouter: the AI is "unavailable" unless a test patches it."""
+
+    def setUp(self):
+        patcher = patch("matching.ai.chat_json", side_effect=MissingAPIKey("not in tests"))
+        self.chat_json = patcher.start()
+        self.addCleanup(patcher.stop)
+        super().setUp()
 
 
 class MatchedTeamsTests(TestCase):
@@ -127,8 +137,9 @@ class SavePlanTests(TestCase):
         MatchPlan.objects.filter(pk=third.pk).update(status="published")
 
 
-class FlowTests(TestCase):
+class FlowTests(NoAITestCase):
     def setUp(self):
+        super().setUp()
         self.dinner = make_dinner(team_cap=12)
         self.teams = make_teams(self.dinner, 9)
 
@@ -136,7 +147,7 @@ class FlowTests(TestCase):
         Team.objects.filter(pk=self.teams[8].pk).update(preferred_course="starter")
         match_plan = make_plan(self.dinner)
         self.assertEqual(match_plan.source, "fallback")
-        self.assertEqual(match_plan.notes, FALLBACK_NOTE)
+        self.assertIn("fixed rotation", match_plan.notes)
         starter_hosts = set(match_plan.stops.filter(course="starter").values_list("host_team_id", flat=True))
         self.assertIn(self.teams[8].pk, starter_hosts)
 
@@ -146,6 +157,47 @@ class FlowTests(TestCase):
             match_plan = make_plan(self.dinner)
         propose.assert_called_once_with(self.dinner)
         self.assertEqual(match_plan.source, "ai")
+
+    def test_make_plan_uses_the_ai_plan_when_it_is_valid(self):
+        # The AI sees team numbers 1..9 in id order; reply with the rotation in those numbers.
+        reply = {
+            course: [[host, list(guests)] for host, guests in tables]
+            for course, tables in fallback_plan(list(range(1, 10))).items()
+        }
+        self.chat_json.side_effect = None
+        self.chat_json.return_value = reply
+        match_plan = make_plan(self.dinner)
+        self.chat_json.assert_called_once()
+        self.assertEqual(match_plan.source, "ai")
+        self.assertEqual(check_plan(ids(self.teams), match_plan.as_plan()), [])
+
+    def test_make_plan_falls_back_when_the_ai_is_unavailable(self):
+        match_plan = make_plan(self.dinner)
+        self.chat_json.assert_called_once()
+        self.assertEqual(match_plan.source, "fallback")
+        self.assertIn("unavailable", match_plan.notes)
+
+    def test_published_plan_is_refused_before_asking_the_ai(self):
+        make_plan(self.dinner)
+        publish_plan(self.dinner)
+        with patch("matching.services.propose") as propose:
+            with self.assertRaises(PlanError):
+                make_plan(self.dinner)
+        propose.assert_not_called()
+
+    def test_plan_published_while_the_ai_was_thinking_is_kept(self):
+        make_plan(self.dinner)
+        plan = fallback_plan(ids(self.teams))
+
+        def publish_meanwhile(dinner):
+            publish_plan(dinner)
+            return plan, "ai", ""
+
+        with patch("matching.services.propose", side_effect=publish_meanwhile):
+            with self.assertRaises(PlanError):
+                make_plan(self.dinner)
+        self.assertEqual(MatchPlan.objects.filter(dinner=self.dinner).count(), 1)
+        self.assertEqual(MatchPlan.objects.get(dinner=self.dinner).status, "published")
 
     def test_make_plan_refuses_an_invalid_proposal(self):
         with patch("matching.services.propose", return_value=({"starter": []}, "ai", "")):
@@ -211,8 +263,9 @@ class FlowTests(TestCase):
         self.assertEqual(team_name(team), f"{team.creator.first_name} & {team.partner.first_name}")
 
 
-class PlanPageTests(TestCase):
+class PlanPageTests(NoAITestCase):
     def setUp(self):
+        super().setUp()
         self.dinner = make_dinner(team_cap=12, deadline_in=timedelta(days=-1))
         self.teams = make_teams(self.dinner, 9)
         self.url = f"/dinners/{self.dinner.pk}/plan/"
@@ -360,7 +413,7 @@ class PlanPageTests(TestCase):
         self.assertEqual(self.client.post(self.url, {"action": "delete"}).status_code, 400)
 
 
-class MatchPlanAdminTests(TestCase):
+class MatchPlanAdminTests(NoAITestCase):
     def test_plans_listed_read_only_in_django_admin(self):
         dinner = make_dinner(team_cap=12)
         make_teams(dinner, 9)
@@ -371,8 +424,9 @@ class MatchPlanAdminTests(TestCase):
         self.assertEqual(self.client.get("/admin/matching/matchplan/add/").status_code, 403)
 
 
-class DinnerDetailLinkTests(TestCase):
+class DinnerDetailLinkTests(NoAITestCase):
     def setUp(self):
+        super().setUp()
         self.dinner = make_dinner()
         self.url = f"/dinners/{self.dinner.pk}/"
         self.plan_url = reverse("matching:plan", args=[self.dinner.pk])

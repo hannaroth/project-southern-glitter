@@ -19,10 +19,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from dinners.models import Dinner
-from matching.models import MatchPlan
-from matching.rules import check_plan
-from matching.services import make_plan, matched_teams, publish_plan, published_plan
+from matching.models import MatchPlan, save_plan
+from matching.rules import check_plan, fallback_plan
+from matching.services import matched_teams, publish_plan, published_plan
 from teams.models import Team
+
+DEMO_PLAN_NOTE = "Demo plan made with the fixed rotation when the demo data was seeded."
 
 ACCOUNTS = [
     {
@@ -237,6 +239,8 @@ class Command(BaseCommand):
         if plan is not None and not check_plan(team_ids, plan.as_plan()):
             return False
         MatchPlan.objects.filter(dinner=dinner).delete()
-        make_plan(dinner)
+        # The fixed rotation, never the AI, so a deploy never calls OpenRouter.
+        preferences = dict(matched_teams(dinner).values_list("pk", "preferred_course"))
+        save_plan(dinner, fallback_plan(team_ids, preferences), MatchPlan.Source.FALLBACK, DEMO_PLAN_NOTE)
         publish_plan(dinner)
         return True

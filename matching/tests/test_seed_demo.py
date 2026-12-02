@@ -1,5 +1,7 @@
 """The seed's "Matching Demo" dinner with a published plan (#17, contract 5.2)."""
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
@@ -89,3 +91,10 @@ class MatchingDemoSeedTests(TestCase):
         response = self.client.get(f"/dinners/{dinner.pk}/plan/")
         self.assertContains(response, "Published plan")
         self.assertContains(response, "Max &amp; Mia")
+
+    def test_seed_never_calls_the_ai(self):
+        with patch("matching.ai.chat_json") as chat_json:
+            run_seed()
+        chat_json.assert_not_called()
+        plan = MatchPlan.objects.get(dinner__title="Matching Demo")
+        self.assertEqual(plan.source, "fallback")

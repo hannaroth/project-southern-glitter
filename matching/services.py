@@ -4,12 +4,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from dinners.models import Dinner
-from teams.models import Team
 
+from . import ai
 from .models import MatchPlan, save_plan
-from .rules import check_plan, fallback_plan
+from .rules import check_plan
 
-FALLBACK_NOTE = "The AI proposal isn't available yet, so the fixed rotation was used."
+
+ALREADY_PUBLISHED = "This dinner's plan is already published and can't be changed."
 
 
 class PlanError(Exception):
@@ -17,10 +18,11 @@ class PlanError(Exception):
 
 
 def matched_teams(dinner):
-    """The teams that take part in the matching: registered and with a partner."""
-    return Team.objects.filter(
-        dinner=dinner, status=Team.Status.REGISTERED, partner__isnull=False
-    ).select_related("creator", "partner")
+    """The teams that take part in the matching: registered and with a partner, in id order.
+
+    One definition, shared with the AI proposal (matching/ai.py); here with the members loaded for team names.
+    """
+    return ai.matched_teams(dinner).select_related("creator", "partner")
 
 
 def team_name(team):
@@ -41,28 +43,30 @@ def draft_plan(dinner):
 def propose(dinner):
     """The one place a plan is proposed: (plan, source, notes).
 
-    Uses the fixed rotation for now. #33 swaps in `propose_plan(dinner)` from
-    matching/ai.py, which returns the same triple.
+    The AI's plan if it is valid, otherwise the fixed rotation (#33, matching/ai.py).
+    Raises ValueError if the teams can't be matched at all.
     """
-    teams = list(matched_teams(dinner))
-    preferences = {team.pk: team.preferred_course for team in teams}
-    plan = fallback_plan([team.pk for team in teams], preferences)
-    return plan, MatchPlan.Source.FALLBACK, FALLBACK_NOTE
+    return ai.propose_plan(dinner)
 
 
 def make_plan(dinner):
     """Propose a plan and store it as the dinner's draft, replacing the old draft only.
 
     Raises PlanError once a plan is published or when the teams can't be matched.
+    The proposal can take up to 25 s with the AI, so it runs before the transaction
+    and the dinner lock; the published check is repeated under the lock, and
+    save_plan re-checks the teams.
     """
+    if published_plan(dinner):
+        raise PlanError(ALREADY_PUBLISHED)
+    try:
+        plan, source, notes = propose(dinner)
+    except ValueError as error:
+        raise PlanError(str(error)) from error
     with transaction.atomic():
         Dinner.objects.select_for_update().get(pk=dinner.pk)
         if published_plan(dinner):
-            raise PlanError("This dinner's plan is already published and can't be changed.")
-        try:
-            plan, source, notes = propose(dinner)
-        except ValueError as error:
-            raise PlanError(str(error)) from error
+            raise PlanError(ALREADY_PUBLISHED)
         MatchPlan.objects.filter(dinner=dinner, status=MatchPlan.Status.DRAFT).delete()
         try:
             return save_plan(dinner, plan, source, notes)
