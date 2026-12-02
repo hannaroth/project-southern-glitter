@@ -73,6 +73,8 @@ class ModelFieldTests(TestCase):
             "dessert_time": ("TimeField", None),
             "after_party_name": ("CharField", 200),
             "after_party_address": ("CharField", 255),
+            "after_party_latitude": ("FloatField", None),  # #18: for the My Dinner map
+            "after_party_longitude": ("FloatField", None),
             "team_cap": ("PositiveIntegerField", None),
             "signup_deadline": ("DateTimeField", None),
         }
@@ -165,7 +167,10 @@ class AdminTests(TestCase):
             [
                 ("Basics", ("title", "theme", "date")),
                 ("Course times", ("starter_time", "main_time", "dessert_time")),
-                ("After-party", ("after_party_name", "after_party_address")),
+                (
+                    "After-party",
+                    ("after_party_name", "after_party_address", "after_party_latitude", "after_party_longitude"),
+                ),
                 ("Sign-ups", ("team_cap", "signup_deadline")),
             ],
         )

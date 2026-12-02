@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from dinners.models import Dinner
+from matching.models import MatchPlan
 
 from .forms import TeamSignupForm
 from .geocode import geocode_team_after_commit
@@ -100,6 +101,11 @@ def detail(request, pk):
             "signups_open": signups_open(team.dinner),
             "waitlist_position": waitlist_position(team),
             "can_cancel": cancel_refusal(request.user, team) is None,
+            # The My Dinner page (#18) is for members of a registered, complete team once the plan is out.
+            "show_my_dinner": team.is_member(request.user)
+            and team.status == Team.Status.REGISTERED
+            and team.is_complete
+            and MatchPlan.objects.filter(dinner=team.dinner, status=MatchPlan.Status.PUBLISHED).exists(),
         },
     )
 

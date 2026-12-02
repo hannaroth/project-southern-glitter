@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from dinners.models import Dinner
-from dinners.tests.test_seed import ADMIN_PW, run_seed
+from dinners.tests.test_seed import ADMIN_PW, MEMBER_PW, run_seed
 from matching.models import MatchPlan, Stop
 from matching.rules import check_plan
 from matching.services import matched_teams
@@ -98,3 +98,31 @@ class MatchingDemoSeedTests(TestCase):
         chat_json.assert_not_called()
         plan = MatchPlan.objects.get(dinner__title="Matching Demo")
         self.assertEqual(plan.source, "fallback")
+
+
+class MatchingDemoCoordinatesTests(TestCase):
+    def test_demo_teams_and_after_party_have_fixed_new_haven_coordinates(self):
+        with patch("teams.geocode.geocode") as geocode:
+            run_seed()
+        geocode.assert_not_called()
+        dinner = Dinner.objects.get(title="Matching Demo")
+        self.assertIsNotNone(dinner.after_party_latitude)
+        for team in Team.objects.filter(dinner=dinner):
+            self.assertTrue(41.2 < team.latitude < 41.4, team.latitude)
+            self.assertTrue(-73.1 < team.longitude < -72.8, team.longitude)
+
+    def test_member_grader_sees_a_map_on_my_dinner(self):
+        run_seed()
+        dinner = Dinner.objects.get(title="Matching Demo")
+        self.client.login(username="member@example.com", password=MEMBER_PW)
+        response = self.client.get(f"/dinners/{dinner.pk}/my-dinner/")
+        self.assertContains(response, 'id="dinner-map"')
+        self.assertContains(response, "11 Demo Street")
+        # The dinner is days away, so only our own table and the after-party are on the map.
+        self.assertEqual(len(response.context["markers"]), 2)
+
+    def test_coordinates_are_repaired_and_stable(self):
+        run_seed()
+        Team.objects.update(latitude=None, longitude=None)
+        run_seed()
+        self.assertFalse(Team.objects.filter(dinner__title="Matching Demo", latitude__isnull=True).exists())

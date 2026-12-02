@@ -1,11 +1,13 @@
 from django.contrib import messages
-from django.contrib.auth.mixins import UserPassesTestMixin
-from django.http import HttpResponseBadRequest
+from django.conf import settings
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
 from dinners.models import Dinner
 
+from .evening import build_evening, map_markers, my_team
 from .models import Stop
 from .rules import COURSES, team_count_problem
 from .services import PlanError, draft_plan, make_plan, matched_teams, publish_plan, published_plan, team_name
@@ -50,6 +52,31 @@ class PlanView(UserPassesTestMixin, View):
         except PlanError as error:
             messages.error(request, str(error))
         return redirect("matching:plan", pk=dinner.pk)
+
+
+class MyDinnerView(LoginRequiredMixin, View):
+    """A participant's evening (#18, contract 5.5): their stops, the timed address reveal and a map."""
+
+    def get(self, request, pk):
+        dinner = get_object_or_404(Dinner, pk=pk)
+        team = my_team(request.user, dinner)
+        if team is None:
+            raise Http404  # not a member of a matched team: nothing about this dinner or other teams
+        plan = published_plan(dinner)
+        context = {
+            "dinner": dinner,
+            "team": team,
+            "plan": plan,
+            "reveal_minutes": settings.ADDRESS_REVEAL_MINUTES,
+        }
+        if plan is not None:
+            evening = build_evening(team, plan)
+            if evening is None:
+                raise Http404
+            context["evening"] = evening
+            context["markers"] = map_markers(dinner, evening)
+            context["hosted"] = next((stop for stop in evening if stop["is_hosting"]), None)
+        return render(request, "matching/my_dinner.html", context)
 
 
 def courses_for(plan):

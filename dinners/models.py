@@ -12,6 +12,9 @@ class Dinner(models.Model):
     dessert_time = models.TimeField()
     after_party_name = models.CharField(max_length=200)
     after_party_address = models.CharField(max_length=255)
+    # Where the after-party is on the My Dinner map (#18); optional, no map marker without them.
+    after_party_latitude = models.FloatField(null=True, blank=True)
+    after_party_longitude = models.FloatField(null=True, blank=True)
     team_cap = models.PositiveIntegerField()
     signup_deadline = models.DateTimeField()
 
