@@ -1,14 +1,39 @@
 {% extends "base.html" %}
 {% block content %}
-  <h1>Upcoming dinners</h1>
-  {% for dinner in dinners %}
-    <article>
-      <header><h2><a href="{% url 'dinners:detail' dinner.pk %}">{{ dinner.title }}</a></h2></header>
-      <p><strong>{{ dinner.date|date:"D, M j, Y" }}</strong></p>
-      <p>Theme: {{ dinner.theme }}</p>
-      <p>After-party: {{ dinner.after_party_name }}</p>
-    </article>
-  {% empty %}
+  <section class="hero">
+    <div>
+      <span class="pill">Yale · New Haven</span>
+      <h1>Running <span>Dinner</span></h1>
+      <p class="tagline">Three courses. Three homes. One after-party.</p>
+      <p class="lead">Team up with a friend, host one course, eat the other two at other teams' homes, and meet everyone at the after-party.</p>
+    </div>
+    <img class="hero-dan" src="/static/rd/handsome-dan.png" alt="" width="192" height="192">
+  </section>
+
+  <h1 class="section-title">Upcoming <span>dinners</span></h1>
+  {% if dinners %}
+    <div class="dinner-grid">
+      {% for dinner in dinners %}
+        <article class="dinner-card">
+          <span class="kicker">{{ dinner.date|date:"D, M j, Y" }}</span>
+          <h2><a href="{% url 'dinners:detail' dinner.pk %}">{{ dinner.title }}</a></h2>
+          <p class="theme">Theme: {{ dinner.theme }}</p>
+          <ul class="course-times compact" aria-label="Course times">
+            <li><small>Starter</small>{{ dinner.starter_time|time:"g:i A" }}</li>
+            <li><small>Main</small>{{ dinner.main_time|time:"g:i A" }}</li>
+            <li><small>Dessert</small>{{ dinner.dessert_time|time:"g:i A" }}</li>
+          </ul>
+          <div class="facts">
+            <p>After-party: {{ dinner.after_party_name }}</p>
+            <p><span class="spots">{% if dinner.spots_left %}{{ dinner.spots_left }} spot{{ dinner.spots_left|pluralize }} left{% else %}Full{% endif %}</span></p>
+          </div>
+          <div class="card-action">
+            <a class="btn-light" href="{% url 'dinners:detail' dinner.pk %}" role="button">See the dinner</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
     <p>No upcoming dinners yet. Check back soon.</p>
-  {% endfor %}
+  {% endif %}
 {% endblock %}

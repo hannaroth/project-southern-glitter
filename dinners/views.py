@@ -1,10 +1,17 @@
+from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.views.generic import DetailView, ListView
 
-from teams.services import active_team_for
+from teams.models import Team
+from teams.services import active_team_for, registered_count
 
 from .models import Dinner
+
+
+def spots_left(team_cap, registered):
+    """Spots still free on a dinner (#52 cards); never below zero."""
+    return max(team_cap - registered, 0)
 
 
 class HomeView(ListView):
@@ -15,7 +22,15 @@ class HomeView(ListView):
     context_object_name = "dinners"
 
     def get_queryset(self):
-        return Dinner.objects.filter(date__gte=timezone.localdate())
+        dinners = (
+            Dinner.objects.filter(date__gte=timezone.localdate())
+            .annotate(registered_teams=Count("teams", filter=Q(teams__status=Team.Status.REGISTERED)))
+            .order_by("date", "title")  # Meta.ordering is dropped on grouped queries
+        )
+        dinners = list(dinners)
+        for dinner in dinners:
+            dinner.spots_left = spots_left(dinner.team_cap, dinner.registered_teams)
+        return dinners
 
 
 class DinnerDetailView(DetailView):
@@ -39,5 +54,6 @@ class DinnerDetailView(DetailView):
             is_past=dinner.date < timezone.localdate(),
             signups_closed=timezone.now() >= dinner.signup_deadline,
             my_team=active_team_for(self.request.user, dinner),
+            spots_left=spots_left(dinner.team_cap, registered_count(dinner)),
         )
         return context

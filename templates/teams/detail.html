@@ -1,24 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Our team · {{ dinner.title }}{% endblock %}
 {% block content %}
+  <p><a href="{% url 'dinners:detail' dinner.pk %}">&larr; {{ dinner.title }}</a></p>
   <h1>Our team</h1>
   <p><strong>{{ dinner.title }}</strong> · {{ dinner.date|date:"D, M j, Y" }}</p>
   <article>
-    <p><strong>Status:</strong> {{ team.get_status_display }}</p>
     {% if waitlist_position %}
-      <p id="waitlist"><strong>Waitlist position:</strong> {{ waitlist_position }}.
+      <p id="waitlist" role="note"><strong>Waitlist position:</strong> {{ waitlist_position }}.
         The dinner is full ({{ dinner.team_cap }} team{{ dinner.team_cap|pluralize }}), so you're in line in sign-up order and keep your place.</p>
     {% endif %}
-    <p><strong>Signed up by:</strong> {{ team.creator.display_name }}</p>
-    <p><strong>Partner:</strong>
-      {% if team.partner %}{{ team.partner.display_name }}{% else %}Not joined yet{% endif %}
-    </p>
-    <p><strong>Address:</strong> {{ team.address }}</p>
-    <p><strong>Dietary restrictions:</strong>
-      {% for label in team.dietary_labels %}{{ label }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}
-    </p>
-    {% if team.dietary_notes %}<p><strong>Other dietary needs:</strong> {{ team.dietary_notes }}</p>{% endif %}
-    <p><strong>Course we'd like to host:</strong> {{ team.get_preferred_course_display }}</p>
+    <dl class="facts-list">
+      <dt>Status</dt>
+      <dd><span class="status-badge {{ team.status }}">{{ team.get_status_display }}</span></dd>
+      <dt>Signed up by</dt>
+      <dd>{{ team.creator.display_name }}</dd>
+      <dt>Partner</dt>
+      <dd>{% if team.partner %}{{ team.partner.display_name }}{% else %}Not joined yet{% endif %}</dd>
+      <dt>Address</dt>
+      <dd>{{ team.address }}</dd>
+      <dt>Dietary restrictions</dt>
+      <dd>{% for label in team.dietary_labels %}{{ label }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</dd>
+      {% if team.dietary_notes %}
+        <dt>Other dietary needs</dt>
+        <dd>{{ team.dietary_notes }}</dd>
+      {% endif %}
+      <dt>Course we'd like to host</dt>
+      <dd>{{ team.get_preferred_course_display }}</dd>
+    </dl>
   </article>
   {% if invite_url %}
     <article>
@@ -50,11 +58,13 @@
       {% endif %}
     </article>
   {% endif %}
-  {% if team.status != "cancelled" %}{% if user.is_authenticated and user.pk == team.creator_id or user.is_authenticated and user.pk == team.partner_id %}
-    <p><a href="{% url 'recipes:dish_ideas' pk=dinner.pk %}" role="button">Get dish ideas</a></p>
-  {% endif %}{% endif %}
-  {% if can_cancel %}
-    <p><a href="{% url 'teams:cancel' team.pk %}" class="secondary">Cancel our sign-up</a>
-      <small>(possible until {{ dinner.signup_deadline|date:"D, M j, g:i A" }})</small></p>
-  {% endif %}
+  <div class="actions">
+    {% if team.status != "cancelled" %}{% if user.is_authenticated and user.pk == team.creator_id or user.is_authenticated and user.pk == team.partner_id %}
+      <p><a href="{% url 'recipes:dish_ideas' pk=dinner.pk %}" role="button">Get dish ideas</a></p>
+    {% endif %}{% endif %}
+    {% if can_cancel %}
+      <p><a href="{% url 'teams:cancel' team.pk %}" class="secondary">Cancel our sign-up</a>
+        <small>(possible until {{ dinner.signup_deadline|date:"D, M j, g:i A" }})</small></p>
+    {% endif %}
+  </div>
 {% endblock %}
