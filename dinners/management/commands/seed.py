@@ -56,18 +56,19 @@ DINNERS = [
 # so graders can open the plan page and the member's evening straight away.
 DEMO_TITLE = "Matching Demo"
 DEMO_THEME = "A finished sign-up with a published plan"
-DEMO_AFTER_PARTY = ("Demo after-party", "400 Placeholder Lane, New Haven, CT 06510")
-# (creator email, creator first name, partner email, partner first name, address, course, diets)
+DEMO_AFTER_PARTY = ("Demo after-party", "400 Placeholder Lane, New Haven, CT 06510", 41.3083, -72.9279)
+# (creator email, creator first name, partner email, partner first name, address, course, diets, latitude, longitude)
+# Fixed New Haven coordinates, so a deploy never calls a geocoder.
 DEMO_TEAMS = [
-    ("member@example.com", None, "demo.partner01@example.com", "Mia", "11 Demo Street, New Haven, CT 06511", "starter", ["vegetarian"]),
-    ("demo.host02@example.com", "Ben", "demo.partner02@example.com", "Cleo", "22 Demo Street, New Haven, CT 06511", "main", []),
-    ("demo.host03@example.com", "Dev", "demo.partner03@example.com", "Ella", "33 Demo Street, New Haven, CT 06511", "dessert", ["gluten_free"]),
-    ("demo.host04@example.com", "Finn", "demo.partner04@example.com", "Gia", "44 Example Avenue, New Haven, CT 06510", "no_preference", []),
-    ("demo.host05@example.com", "Hugo", "demo.partner05@example.com", "Ivy", "55 Example Avenue, New Haven, CT 06510", "starter", ["vegan"]),
-    ("demo.host06@example.com", "Jay", "demo.partner06@example.com", "Kim", "66 Example Avenue, New Haven, CT 06510", "main", ["nut_allergy"]),
-    ("demo.host07@example.com", "Leo", "demo.partner07@example.com", "Mara", "77 Sample Road, New Haven, CT 06520", "dessert", []),
-    ("demo.host08@example.com", "Nico", "demo.partner08@example.com", "Ola", "88 Sample Road, New Haven, CT 06520", "no_preference", ["dairy_free"]),
-    ("demo.host09@example.com", "Pia", "demo.partner09@example.com", "Quinn", "99 Sample Road, New Haven, CT 06520", "no_preference", []),
+    ("member@example.com", None, "demo.partner01@example.com", "Mia", "11 Demo Street, New Haven, CT 06511", "starter", ["vegetarian"], 41.3105, -72.926),
+    ("demo.host02@example.com", "Ben", "demo.partner02@example.com", "Cleo", "22 Demo Street, New Haven, CT 06511", "main", [], 41.3163, -72.9223),
+    ("demo.host03@example.com", "Dev", "demo.partner03@example.com", "Ella", "33 Demo Street, New Haven, CT 06511", "dessert", ["gluten_free"], 41.3071, -72.9301),
+    ("demo.host04@example.com", "Finn", "demo.partner04@example.com", "Gia", "44 Example Avenue, New Haven, CT 06510", "no_preference", [], 41.3012, -72.9195),
+    ("demo.host05@example.com", "Hugo", "demo.partner05@example.com", "Ivy", "55 Example Avenue, New Haven, CT 06510", "starter", ["vegan"], 41.322, -72.933),
+    ("demo.host06@example.com", "Jay", "demo.partner06@example.com", "Kim", "66 Example Avenue, New Haven, CT 06510", "main", ["nut_allergy"], 41.3278, -72.917),
+    ("demo.host07@example.com", "Leo", "demo.partner07@example.com", "Mara", "77 Sample Road, New Haven, CT 06520", "dessert", [], 41.2985, -72.935),
+    ("demo.host08@example.com", "Nico", "demo.partner08@example.com", "Ola", "88 Sample Road, New Haven, CT 06520", "no_preference", ["dairy_free"], 41.315, -72.94),
+    ("demo.host09@example.com", "Pia", "demo.partner09@example.com", "Quinn", "99 Sample Road, New Haven, CT 06520", "no_preference", [], 41.304, -72.912),
 ]
 
 STARTER_TIME = time(18, 0)
@@ -176,6 +177,8 @@ class Command(BaseCommand):
             "dessert_time": DESSERT_TIME,
             "after_party_name": DEMO_AFTER_PARTY[0],
             "after_party_address": DEMO_AFTER_PARTY[1],
+            "after_party_latitude": DEMO_AFTER_PARTY[2],
+            "after_party_longitude": DEMO_AFTER_PARTY[3],
             "team_cap": len(DEMO_TEAMS),
         }
         if dinner is None:
@@ -194,10 +197,10 @@ class Command(BaseCommand):
             if changed:
                 dinner.save()
 
-        for creator_email, creator_name, partner_email, partner_name, address, course, diets in DEMO_TEAMS:
+        for creator_email, creator_name, partner_email, partner_name, address, course, diets, lat, lng in DEMO_TEAMS:
             creator = self.demo_user(creator_email, creator_name)
             partner = self.demo_user(partner_email, partner_name)
-            changed |= self.demo_team(dinner, creator, partner, address, course, diets)
+            changed |= self.demo_team(dinner, creator, partner, address, course, diets, lat, lng)
         changed |= self.demo_plan(dinner)
         self.stdout.write(f"{DEMO_TITLE}: {'updated' if changed else 'unchanged'}")
 
@@ -209,7 +212,7 @@ class Command(BaseCommand):
             user = User.objects.create_user(email, None, first_name=first_name, last_name="Demo")
         return user
 
-    def demo_team(self, dinner, creator, partner, address, course, diets):
+    def demo_team(self, dinner, creator, partner, address, course, diets, lat, lng):
         """Make sure `creator` has a complete, registered team for the demo dinner."""
         team = Team.objects.filter(dinner=dinner, creator=creator).order_by("pk").first()
         values = {
@@ -217,6 +220,8 @@ class Command(BaseCommand):
             "address": address,
             "preferred_course": course,
             "dietary_restrictions": diets,
+            "latitude": lat,
+            "longitude": lng,
             "status": Team.Status.REGISTERED,
             "cancelled_at": None,
         }
