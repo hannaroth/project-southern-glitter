@@ -1,0 +1,8 @@
+{# Header links shared by the laptop row and the phone menu (#52). #}
+<li><a href="{% url 'home' %}">Dinners</a></li>
+{% if current_team %}
+  <li><a href="{% url 'teams:detail' current_team.pk %}">My team</a></li>
+{% endif %}
+{% if user.is_staff %}
+  <li><a href="{% url 'admin:index' %}">Admin</a></li>
+{% endif %}

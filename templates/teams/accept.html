@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Join a team · {{ dinner.title }}{% endblock %}
 {% block content %}
+  <article class="narrow">
   <h1>Join a team</h1>
   <p><strong>{{ dinner.title }}</strong> · {{ dinner.date|date:"D, M j, Y" }}</p>
   {% if refusal %}
@@ -16,4 +17,5 @@
       <button type="submit">Join {{ team.creator.display_name }}'s team</button>
     </form>
   {% endif %}
+  </article>
 {% endblock %}
