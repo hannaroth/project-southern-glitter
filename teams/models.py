@@ -49,6 +49,9 @@ class Team(models.Model):
     )
     invite_token = models.CharField(max_length=64, unique=True, default=new_invite_token)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REGISTERED)
+    # From the address through OpenStreetMap Nominatim (#31); None if it couldn't be found.
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
 

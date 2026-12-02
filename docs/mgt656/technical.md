@@ -10,6 +10,7 @@ This file is updated every sprint. Each item says what it is, where the code liv
 | 2 | CD: `main` deploys staging automatically; a deliberate step promotes to production | Delivery | Done (PR #55); production live since Nov 17 |
 | 3 | Importing external data: recipes from TheMealDB | Backend | Done |
 | 4 | Structured LLM output that drives app behavior: AI dish ideas | AI | Done (PR #49, merged) |
+| 5 | Structured LLM output that drives app behavior: AI matching of teams, checked by our own rules | AI | Started in Sprint 3: rules, fallback, coordinates and AI proposal merged (#67, #73, #74); admin page in review (#72); evaluation set planned for Sprint 4 (#34) |
 
 ## 1. CI: tests and linting on every pull request, merge blocked on failure
 
@@ -85,7 +86,7 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 - If TheMealDB is down, the command logs an error and exits without crashing.
 - `build.sh` also ignores a failed import, so a TheMealDB outage can never block a deploy.
 
-## 4. Structured LLM output that drives app behavior: AI dish ideas (started)
+## 4. Structured LLM output that drives app behavior: AI dish ideas
 
 **What it is.** A host team clicks "Suggest dishes" and gets three dishes for its course, each with a one-line reason, plus a shared shopping list. There is no chat, by design:
 1. **Our code picks the candidates:** up to 20 recipes from our own table for that course, removing any that conflict with the dinner's dietary restrictions and any already shown.
@@ -97,7 +98,7 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 
 **Pull requests.** #49 (issue #20), merged Nov 17.
 
-**How to see it working.** Once merged: log in, sign up a team for a dinner, open your team page, click **Get dish ideas** (`/dinners/<pk>/dish-ideas/`), then **Suggest dishes**. The page needs login and team membership; anyone else gets 403.
+**How to see it working.** Log in, sign up a team for a dinner, open your team page, click **Get dish ideas** (`/dinners/<pk>/dish-ideas/`), then **Suggest dishes**. The page needs login and team membership; anyone else gets 403.
 
 **Failure handling.** An invalid reply (bad JSON, wrong count, an id outside the candidates) is retried once. Each call has a 20-second timeout, and both attempts together are capped at 25 seconds, so a slow AI can't hit the server's 30-second limit. After that, and whenever the key is missing or OpenRouter errors or times out, the page shows three matching recipes chosen by our code, labelled "AI unavailable, here are matching recipes". The page always works.
 
@@ -105,6 +106,47 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 - Use the restrictions of the actual guests after matching.
 - Add per-user AI usage limits.
 - Add an evaluation set of fixed cases run like tests, checking the AI's choices respect restrictions.
+
+## 5. Structured LLM output that drives app behavior: AI matching of teams (started)
+
+**What it is.** The core of a running dinner: deciding, for every team, which course it hosts and at which two other homes it eats, so that no two teams meet twice. The AI proposes the evening; our own code decides whether the proposal is allowed.
+
+1. **Our rules decide what is valid.** `check_plan` lists every rule a plan breaks, in plain words ("Teams 4 and 7 meet 2 times"):
+   - at least 9 teams and a multiple of 3, with three teams per table;
+   - every team hosts once and is a guest twice;
+   - no two teams meet twice.
+
+   It never raises on malformed input, so it is safe on parsed LLM JSON (hardening in PR #70, in review).
+2. **A fallback that is always valid.** `fallback_plan` seats teams by a fixed rotation whose offsets provably never repeat a meeting for any multiple of 3 from 9 up (proof in the code comment; tested for 9 to 60), honouring preferred courses where there is room.
+3. **Coordinates and distances (external data).**
+   - At sign-up each team's address is looked up once through OpenStreetMap Nominatim, after the database commit and outside the dinner lock.
+   - `distance_matrix` gives straight-line km between teams.
+4. **The AI proposes, our rules check.** `propose_plan` sends OpenRouter **only** team numbers, preferred courses and the distance matrix (never names, emails or addresses), and asks for a plan in a fixed JSON shape.
+   - A strict parser and then `check_plan` validate the reply.
+   - A broken plan is sent back once with its violations.
+   - If it fails again, or the AI errors or times out, the fallback is used and the notes say why.
+
+**Files.**
+- `matching/rules.py`, `matching/distances.py`, `matching/ai.py`;
+- `teams/geocode.py` and `teams/management/commands/geocode_teams.py`;
+- migration `teams/0002_team_coordinates`;
+- tests in `matching/tests/test_rules.py`, `test_distances.py`, `test_ai.py` and `teams/tests/test_geocode.py`.
+
+**Pull requests.**
+- Merged: #67 (rules and fallback, issues #29 and #30), #73 (coordinates and distances, #31 and #32), #74 (AI proposal, #33).
+- In review: #70 (check_plan hardening) and #72 (admin "make plan → review → publish" page, #17).
+
+**How to see it working.** Once #72 is merged: log in as the admin grader account and open the plan page of the demo dinner. "Make plan" shows the proposed tables and whether they came from the AI or the fallback.
+
+**Failure handling.**
+- Geocoding has a 5-second timeout and an identifying User-Agent. Any failure leaves the coordinates empty and never blocks a sign-up, and the log records the error type only, never the address.
+- AI matching has a 20-second timeout per call and 25 seconds for both attempts, so a slow AI stays under the server's 30-second limit.
+- Bad JSON, wrong ids or broken rules lead to one retry, then the fallback.
+- Too few teams, or a count that isn't a multiple of 3, gives a clear message without calling the AI.
+
+**Next steps (Sprint 4).**
+- An evaluation set of fixed team scenarios run like tests (#34), measuring how often the AI's plan is valid and how far teams walk compared with the fallback.
+- Possibly moving the address lookup to a background job.
 
 ## Testing strategy
 
@@ -114,15 +156,16 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 
 | Level | Examples | Tools |
 |---|---|---|
-| Business rules as plain functions | waitlist status and position (`teams/tests/test_waitlist.py`); who may accept an invite (`teams/tests/test_invite.py`); sign-ups open or closed (`teams/tests/test_signup.py`); course mapping and diet tags (`recipes/tests/test_diet.py`); choosing and validating AI dish ideas (`recipes/tests/test_ai.py`); the A/B "preferred" calculation | Django `TestCase` |
+| Business rules as plain functions | waitlist status and position (`teams/tests/test_waitlist.py`); who may accept an invite (`teams/tests/test_invite.py`); sign-ups open or closed (`teams/tests/test_signup.py`); course mapping and diet tags (`recipes/tests/test_diet.py`); choosing and validating AI dish ideas (`recipes/tests/test_ai.py`); the matching rules and fallback rotation for every team count from 9 to 60 (`matching/tests/test_rules.py`); distances (`matching/tests/test_distances.py`); parsing, retrying and falling back on AI matching replies (`matching/tests/test_ai.py`); the A/B "preferred" calculation | Django `TestCase` |
 | Models and migrations | `Dinner` validation: course times in order, deadline before the dinner (`dinners/tests/test_dinner_fields.py`); the `Team` model (`teams/tests/test_models.py`); every model change has a migration (CI) | `TestCase`, `makemigrations --check` |
 | Pages and permissions | login redirects with `?next=` (`accounts/tests`, `dinners/tests/test_detail.py`); who can open the admin; who can see a team's address and one team per person per dinner (`teams/tests/test_signup.py`); CSRF and allowed methods on the invite accept (`teams/tests/test_invite.py`); the dish-ideas page's permissions (`recipes/tests/test_dish_ideas_page.py`); A/B impressions and clicks counted once per visitor, and the A/B click still counted with CSRF enforced (`abtest/tests`) | Django test client |
-| Management commands | `seed` creates the grader accounts and is safe to run twice; `import_recipes` with fake HTTP responses, including failures | `call_command` |
+| Management commands | `seed` creates the grader accounts and is safe to run twice; `import_recipes` with fake HTTP responses, including failures; `geocode_teams` fills only missing coordinates (`teams/tests/test_geocode.py`) | `call_command` |
 | By hand, before each review | a click-through in a real browser, sometimes at phone size; for the A/B page, a scripted run of 200 fresh visitors against gunicorn and Postgres, described in PR #35 | browser |
 
 **What we mock, and why.**
 - **TheMealDB:** `urllib.request.urlopen` is patched with canned responses, including network errors, empty results and bad JSON; the tests also check the 10-second timeout is passed, and set the pause between requests to 0.
-- **OpenRouter:** `chat_json` is patched to return valid, invalid and failing replies, so tests cover the retry and the fallback, and check that no personal data is in the prompt.
+- **OpenRouter:** `chat_json` is patched to return valid, invalid and failing replies, for both dish ideas (`recipes/tests/test_ai.py`) and matching (`matching/tests/test_ai.py`), so tests cover the retry and the fallback, and check that no personal data is in the prompt.
+- **Nominatim (geocoding):** `urllib.request.urlopen` is patched with a found address, no result, a timeout and bad values; the tests also check the User-Agent and the 5-second timeout, and set the pause in `geocode_teams` to 0.
 - **Randomness:** the A/B 50/50 choice (`random.choice`), so tests are repeatable.
 - **Time:** tests on `main` build dates relative to today, so they never go stale; #48's tests also patch `timezone.now` to test the exact deadline moment.
 
