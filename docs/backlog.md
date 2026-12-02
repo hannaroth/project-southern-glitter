@@ -252,6 +252,28 @@ As an admin, I want a waitlisted team to take over a dropped team's place, so th
 
 As a student, I want to sign in by clicking a link sent to my email, so that I don't need a password.
 
+### Admins manage dinners in the app
+
+`user story` · Sprint 4 · #81 (added Dec 2)
+
+As an admin, I want to create and edit a dinner on our own page, so that I don't need the Django admin.
+
+Acceptance criteria:
+- A staff-only "New dinner" and "Edit" page in the app's design: title, theme, date, start times for the three courses, after-party name and address, sign-up deadline, team cap.
+- The team cap can be left empty for "no limit"; then nobody is waitlisted, and the plan page explains if the team count isn't a multiple of 3.
+- Participants get 403; tests cover create, edit, no limit, and the waitlist with and without a cap.
+
+### Vibe check at sign-up, used in the matching
+
+`user story` · Sprint 4 · #82 (added Dec 2)
+
+As a team, we want to say what kind of evening we're up for, so that we're matched with teams who want the same.
+
+Acceptance criteria:
+- The team sign-up form gets a "Vibe check" slider, as in our Lovable prototype: from "Candlelight and good conversation" to "Getting absolutely shit-faced". It is stored on the team (1 to 5) and can be changed until sign-ups close.
+- The matching sends each team's vibe (a number, next to the team number only) to the AI, which tries to seat teams with a similar vibe together; the rule checker and the fallback rotation stay unchanged.
+- A new row in `docs/decisions.md` replaces the Nov 30 "AI matching inputs" row; tests cover the form, the stored value, and that the prompt contains the vibe but no names, emails or addresses.
+
 ### Prepare production for the A/B run
 
 `task` · Sprint 4
