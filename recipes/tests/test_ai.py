@@ -199,6 +199,72 @@ class CandidateTests(TestCase):
         self.assertEqual(len(ai.get_candidates("main", [])), 20)
 
 
+class LightQueryAndRestartTests(TestCase):
+    """#63: a lighter candidate query, and "suggest others" that doesn't run dry."""
+
+    def test_candidates_do_not_load_instructions(self):
+        make(1)
+        candidate = ai.get_candidates("main", [])[0]
+        self.assertIn("instructions", candidate.get_deferred_fields())
+        # Everything the prompt and the page use is loaded: no extra query per recipe.
+        with self.assertNumQueries(0):
+            candidate.title, candidate.cuisine, candidate.category
+            candidate.ingredients, candidate.source_url, candidate.image_url
+
+    def test_query_count_does_not_grow_with_recipes(self):
+        for i in range(30):
+            make(i, tags=["vegetarian"])
+        with self.assertNumQueries(2):  # ids, then the sample of recipes
+            self.assertEqual(len(ai.get_candidates("main", ["vegetarian", "gluten_free"])), 20)
+
+    def test_everything_shown_starts_again_with_a_notice(self):
+        recipes = [make(i) for i in range(4)]
+        shown = [r.pk for r in recipes]
+        reply = {
+            "suggestions": [{"recipe_id": r.pk, "why": "Fine."} for r in recipes[:3]],
+            "shopping_list": ["salt"],
+        }
+        with patch("recipes.ai.chat_json", return_value=reply) as llm:
+            result = ai.suggest_dishes(course="main", theme="", restrictions=[], exclude_ids=shown)
+        llm.assert_called_once()
+        self.assertTrue(result.restarted)
+        self.assertEqual(len(result.ideas), 3)
+        self.assertEqual(result.notice, ai.SEEN_ALL_NOTICE)
+
+    def test_two_left_over_also_restarts(self):
+        recipes = [make(i) for i in range(5)]
+        with patch("recipes.ai.chat_json", side_effect=MissingAPIKey("no key")):
+            result = ai.suggest_dishes(
+                course="main", theme="", restrictions=[], exclude_ids=[r.pk for r in recipes[:3]]
+            )
+        self.assertTrue(result.restarted)
+        self.assertEqual(len(result.ideas), 3)
+
+    def test_no_restart_when_enough_are_left(self):
+        recipes = [make(i) for i in range(6)]
+        with patch("recipes.ai.chat_json", side_effect=MissingAPIKey("no key")):
+            result = ai.suggest_dishes(
+                course="main", theme="", restrictions=[], exclude_ids=[recipes[0].pk]
+            )
+        self.assertFalse(result.restarted)
+        self.assertNotIn(recipes[0].pk, {i.recipe.pk for i in result.ideas})
+
+    def test_no_restart_on_a_first_search_with_few_recipes(self):
+        make(1)
+        make(2)
+        result = ai.suggest_dishes(course="main", theme="", restrictions=[])
+        self.assertFalse(result.restarted)
+        self.assertEqual(result.notice, ai.FEW_RECIPES_NOTICE)
+
+    def test_nothing_matching_at_all_stays_empty(self):
+        make(1, tags=["contains_gluten"])
+        result = ai.suggest_dishes(
+            course="main", theme="", restrictions=["gluten_free"], exclude_ids=[999999]
+        )
+        self.assertFalse(result.restarted)
+        self.assertEqual(result.ideas, [])
+
+
 class PromptTests(TestCase):
     def setUp(self):
         self.recipes = [make(i, title=f"Dish {i}", ingredients=("pasta", "basil")) for i in range(4)]

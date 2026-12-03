@@ -44,11 +44,14 @@ class DishIdeasForm(forms.Form):
 
 
 def _restrictions(dinner):
-    """Union of the restriction keys of all non-cancelled teams of the dinner (keys only)."""
+    """Union of the restriction keys of the dinner's registered teams (keys only).
+
+    Waitlisted and cancelled teams are not coming, so their restrictions don't count (#63).
+    """
     keys = set()
     for restrictions in (
         Team.objects.filter(dinner=dinner)
-        .exclude(status=Team.Status.CANCELLED)
+        .filter(status=Team.Status.REGISTERED)
         .values_list("dietary_restrictions", flat=True)
     ):
         if isinstance(restrictions, list):
@@ -91,8 +94,10 @@ def dish_ideas(request, pk):
                 wish=form.cleaned_data["wish"],
                 exclude_ids=exclude_ids,
             )
+            # After a restart the earlier ids no longer apply: only the new ideas count as shown.
+            earlier_ids = [] if result.restarted else exclude_ids
             shown_ids = ",".join(
-                str(i) for i in (exclude_ids + [x.recipe.pk for x in result.ideas])[-MAX_EXCLUDED_IDS:]
+                str(i) for i in (earlier_ids + [x.recipe.pk for x in result.ideas])[-MAX_EXCLUDED_IDS:]
             )
             context.update(
                 course_label=dict(COURSE_CHOICES)[course],
@@ -105,7 +110,7 @@ def dish_ideas(request, pk):
                     for idea in result.ideas
                 ],
                 shopping_list=result.shopping_list[:MAX_SHOPPING_ITEMS],
-                notice="" if result.ai_used else result.notice,
+                notice=result.notice if (result.restarted or not result.ai_used) else "",
                 vegan_course_note=bool(not result.ideas and "vegan" in restrictions and course != "main"),
                 shown_ids=shown_ids,
                 searched=True,
