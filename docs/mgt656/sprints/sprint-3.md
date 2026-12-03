@@ -3,7 +3,7 @@
 **Sprint goal:** an admin closes sign-ups, the app proposes a valid plan (AI first, our own rotation as fallback), the admin publishes it, and each team sees its evening on a **My Dinner** page.
 
 **Status:** Done on staging. Every committed story is merged, and the whole flow was clicked through on staging on Dec 2: AI plan, publish, My Dinner. One finding changed our setup: the small model we used since Sprint 2 couldn't produce valid matching plans, so both environments now use a stronger model at about the same price (details below).
-<!-- TODO (after Jason's 4pm promotion): add the commit on production and what was checked there. -->
+Jason promoted `main` (`a3cf06a`) to production on Dec 2, so production runs the same code as staging.
 
 ## What shipped
 
@@ -35,7 +35,7 @@ Clicked through on **staging** on Dec 2 (Hanna, with her agent):
 
 Merged and covered by tests, but not clicked through on the live sites: the new gluten tags, a waitlisted team moving up after a cancel, and the phone-width layout of #79 (checked by Nicola locally at 375 px).
 
-<!-- TODO (after Jason's 4pm promotion): what was checked on production. -->
+Checked on **production** after the promotion (Dec 2, about 8pm): the home page with the new design and the Matching Demo dinner, a dinner page, the login page and `/c6a680e/stats` all load. The logged-in flows (plan page, My Dinner, dish ideas) were clicked through on staging only. Production uses the same AI model (`anthropic/claude-haiku-5.5`); its demo plan comes from the seed's fallback rotation, because deploys never call the AI.
 
 ## Working with our agents
 
