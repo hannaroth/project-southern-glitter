@@ -156,11 +156,15 @@ class ResultsTests(PageTestBase):
 
 
 class RestrictionTests(PageTestBase):
-    def test_union_over_active_teams_only(self):
+    def test_union_over_registered_teams_only(self):
         make_team(self.dinner, make_user("a@example.com"), dietary_restrictions=["nut_allergy", "bogus"])
         make_team(
             self.dinner, make_user("b@example.com"), dietary_restrictions=["vegan"],
             status=Team.Status.CANCELLED,
+        )
+        make_team(
+            self.dinner, make_user("w@example.com"), dietary_restrictions=["gluten_free"],
+            status=Team.Status.WAITLISTED,
         )
         other = make_dinner(title="Other")
         make_team(other, make_user("c@example.com"), dietary_restrictions=["dairy_free"])
@@ -174,6 +178,7 @@ class RestrictionTests(PageTestBase):
         self.assertContains(response, "Nut allergy")
         self.assertNotContains(response, "Vegan")
         self.assertNotContains(response, "Dairy-free")
+        self.assertNotContains(response, "Gluten-free")  # a waitlisted team is not coming (#63)
 
     def test_none_when_empty(self):
         self.team.dietary_restrictions = []
@@ -249,6 +254,25 @@ class SuggestOthersTests(PageTestBase):
         self.assertEqual(excluded[0], 12)
         self.assertEqual(len(excluded), 60)
         self.assertTrue(all(isinstance(i, int) and i > 0 for i in excluded))
+
+
+class SuggestOthersRestartTests(PageTestBase):
+    def test_page_restarts_when_everything_was_shown(self):
+        self.login()
+        shown = ",".join(str(r.pk) for r in self.recipes)
+        with patch("recipes.ai.chat_json", return_value=reply_for(self.recipes)):
+            response = self.client.post(self.url, {"others": "1", "shown_ids": shown})
+        self.assertContains(response, "You&#x27;ve seen every matching recipe")
+        self.assertNotContains(response, "No matching recipes found")
+        self.assertEqual(len(response.context["ideas"]), 3)
+        # Only the new ideas count as shown after a restart.
+        self.assertEqual(len(response.context["form"]["shown_ids"].value().split(",")), 3)
+
+    def test_no_notice_when_the_ai_answers_normally(self):
+        self.login()
+        with patch("recipes.ai.chat_json", return_value=reply_for(self.recipes)):
+            response = self.client.post(self.url, {"suggest": "1"})
+        self.assertNotContains(response, "seen every matching recipe")
 
 
 class FallbackTests(PageTestBase):
