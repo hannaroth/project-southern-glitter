@@ -140,18 +140,33 @@ def propose_plan(dinner) -> tuple[Plan, str, str]:
     ids = [team.pk for team in teams]
     preferences = {team.pk: team.preferred_course or NO_PREFERENCE for team in teams}
     number_to_id = dict(enumerate(ids, start=1))
-    numbers = list(number_to_id)
 
     def fallback(reason):
         return fallback_plan(ids, preferences), SOURCE_FALLBACK, f"{reason} The fixed rotation was used instead."
 
-    messages = build_messages([preferences[pk] for pk in ids], _distance_rows(teams))
+    plan, reason, _calls = propose_from_data([preferences[pk] for pk in ids], _distance_rows(teams))
+    if plan is None:
+        return fallback(reason)
+    return _to_ids(plan, number_to_id), SOURCE_AI, ""
+
+
+def propose_from_data(preferences, distances) -> tuple[Plan | None, str, int]:
+    """The AI loop on plain data: (plan in team numbers 1..n or None, why not, OpenRouter calls made).
+
+    `preferences` lists each team's preferred course, team 1 first; `distances` is the n×n list
+    of km (None where unknown). No database: `propose_plan` and the evaluation page (#34) both
+    use it. The plan is only returned if `check_plan` passes; otherwise the reason says why.
+    """
+    numbers = list(range(1, len(preferences) + 1))
+    messages = build_messages(preferences, distances)
     started = time.monotonic()
+    calls = 0
     for attempt in range(2):
         remaining = TOTAL_BUDGET_SECONDS - (time.monotonic() - started)
         if attempt and remaining < MIN_RETRY_SECONDS:
             logger.warning("AI matching: no time left for a retry")
-            return fallback("The AI's plan broke the rules and there was no time to retry.")
+            return None, "The AI's plan broke the rules and there was no time to retry.", calls
+        calls += 1
         try:
             reply = chat_json(messages, timeout=min(TIMEOUT_SECONDS, remaining))
         except InvalidJSONReply:
@@ -159,17 +174,17 @@ def propose_plan(dinner) -> tuple[Plan, str, str]:
             reply, violations = None, ["The reply was not a JSON object."]
         except OpenRouterError as exc:
             logger.warning("AI matching unavailable: %s", exc)
-            return fallback("The AI was unavailable or too slow.")
+            return None, "The AI was unavailable or too slow.", calls
         except Exception as exc:
             # Never a 500 because of the AI; log the type only (the message could hold secrets).
             logger.error("AI matching: unexpected %s", type(exc).__name__)
-            return fallback("The AI failed unexpectedly.")
+            return None, "The AI failed unexpectedly.", calls
         else:
             plan, violations = parse_reply(reply, len(numbers))
             if plan is not None:
                 violations = check_plan(numbers, plan)
                 if not violations:
-                    return _to_ids(plan, number_to_id), SOURCE_AI, ""
+                    return plan, "", calls
         logger.warning("AI matching: attempt %d broke %d rule(s)", attempt + 1, len(violations))
         messages = _retry_messages(messages, reply, violations)
-    return fallback("The AI's plan broke the rules twice.")
+    return None, "The AI's plan broke the rules twice.", calls

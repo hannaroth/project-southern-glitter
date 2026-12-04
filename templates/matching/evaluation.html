@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Matching evaluation{% endblock %}
+{% block content %}
+  <h1>Matching evaluation</h1>
+  <p>Saved team lists (made up, no real people) that compare the AI's matching plans with our fixed rotation. The fallback numbers below cost nothing. <strong>Run with AI</strong> asks the AI once for that scenario (a few cents from the team's OpenRouter key) and saves the result.</p>
+  <p id="evaluation-budget"><small>Model: <code>{{ model_name }}</code> · AI runs left today: <strong>{{ runs_left }}</strong> of {{ daily_limit }}</small></p>
+
+  <article id="scenarios">
+    <h2>Scenarios</h2>
+    <p><small>km: every team's walk from starter to main to dessert, added up for all teams (straight lines). Longest: the longest single walk. Preferences: hosts who cook the course they asked for, out of the teams that asked.</small></p>
+    <div class="overflow-auto">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Scenario</th>
+            <th scope="col">Fallback km · longest · preferences</th>
+            <th scope="col">AI runs · valid</th>
+            <th scope="col">AI average km · longest · preferences</th>
+            <th scope="col"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr id="scenario-{{ row.scenario.key }}">
+              <td><strong>{{ row.scenario.title }}</strong><br><small>{{ row.scenario.description }}</small></td>
+              <td>{{ row.fallback.total_km }} · {{ row.fallback.longest_leg_km }} · {{ row.fallback.preference_hits }}/{{ row.fallback.preference_wishes }}{% if row.fallback.unknown_legs %}<br><small>{{ row.fallback.unknown_legs }} walks of unknown length</small>{% endif %}</td>
+              <td>{{ row.summary.runs }}{% if row.summary.runs %} · {{ row.summary.valid_percent }}%{% endif %}</td>
+              <td>{% if row.summary.valid %}{{ row.summary.avg_ai_km }} · {{ row.summary.avg_ai_longest_km }} · {{ row.summary.avg_ai_hits }}/{{ row.fallback.preference_wishes }}{% else %}–{% endif %}</td>
+              <td>
+                <form method="post" action="{% url 'matching:evaluation' %}">
+                  {% csrf_token %}
+                  <button type="submit" name="scenario" value="{{ row.scenario.key }}"{% if not runs_left %} disabled{% endif %}>Run with AI</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not runs_left %}<p id="limit-reached"><mark>Today's limit of {{ daily_limit }} AI runs is reached.</mark></p>{% endif %}
+    <p><small>A run takes up to 25 seconds. If the AI's plan breaks a rule twice, or the AI is unavailable, the run counts as "not valid".</small></p>
+  </article>
+
+  <article id="runs">
+    <h2>Saved runs</h2>
+    {% if runs %}
+      <div class="overflow-auto">
+        <table>
+          <thead>
+            <tr><th scope="col">When</th><th scope="col">Scenario</th><th scope="col">Model</th><th scope="col">AI plan</th><th scope="col">AI km</th><th scope="col">Fallback km</th><th scope="col">Calls · seconds</th></tr>
+          </thead>
+          <tbody>
+            {% for run in runs %}
+              <tr>
+                <td>{{ run.created_at|date:"M j, g:i A" }}</td>
+                <td>{{ run.scenario }}</td>
+                <td><code>{{ run.model_name }}</code></td>
+                <td>{% if run.ai_valid %}valid{% else %}not valid<br><small>{{ run.notes }}</small>{% endif %}</td>
+                <td>{% if run.ai_valid %}{{ run.ai_km }}{% else %}–{% endif %}</td>
+                <td>{{ run.fallback_km }}</td>
+                <td>{{ run.ai_calls }} · {{ run.seconds }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p>No runs yet.</p>
+    {% endif %}
+  </article>
+{% endblock %}
