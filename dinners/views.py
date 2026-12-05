@@ -1,9 +1,13 @@
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_GET
 from django.views.generic import DetailView, ListView
 
 from teams.services import active_team_for
 
+from .ics import build_ics
 from .models import Dinner
 
 
@@ -41,3 +45,12 @@ class DinnerDetailView(DetailView):
             my_team=active_team_for(self.request.user, dinner),
         )
         return context
+
+
+@require_GET
+def calendar_file(request, pk):
+    """Download the dinner as an .ics file (#22). Public: it holds only what the dinner page shows."""
+    dinner = get_object_or_404(Dinner, pk=pk)
+    response = HttpResponse(build_ics(dinner), content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="running-dinner-{dinner.pk}.ics"'
+    return response
