@@ -74,13 +74,19 @@ class PlanView(UserPassesTestMixin, View):
 
 
 class ReplaceTeamView(UserPassesTestMixin, View):
-    """A matched team drops out after publishing: the next waitlisted team takes its place (#23)."""
+    """A matched team drops out after publishing: the next waitlisted team takes its place (#23).
+
+    Staff and the dinner's own organizer (#81), like the plan page.
+    """
 
     raise_exception = True
 
     def test_func(self):
-        # Same people as the plan page. When #81 lands, this becomes can_manage_dinner(user, dinner).
-        return self.request.user.is_staff
+        # Same people as the plan page: staff and the dinner's own organizer (#81).
+        dinner = Dinner.objects.filter(pk=self.kwargs["pk"]).first()
+        if dinner is None:
+            return self.request.user.is_staff  # staff then see a 404 for a dinner that doesn't exist
+        return can_manage_dinner(self.request.user, dinner)
 
     def post(self, request, pk):
         dinner = get_object_or_404(Dinner, pk=pk)
