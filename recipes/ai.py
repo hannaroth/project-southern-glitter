@@ -22,6 +22,7 @@ WISH_MAX_LENGTH = 200
 TOTAL_BUDGET_SECONDS = 25
 MIN_RETRY_SECONDS = 5
 FALLBACK_NOTICE = "AI unavailable, here are matching recipes"
+SEEN_ALL_NOTICE = "You've seen every matching recipe, so here are some of them again."
 FEW_RECIPES_NOTICE = "Only a few recipes match these restrictions, so here they are without AI suggestions."
 
 # restriction key -> (required tag, excluded tag)
@@ -45,20 +46,28 @@ class DishIdeas:
     shopping_list: list = field(default_factory=list)
     ai_used: bool = False
     notice: str = ""
+    restarted: bool = False  # every matching recipe had been shown, so the pool started again
 
 
 def get_candidates(course, restrictions, exclude_ids=()):
-    """Up to 20 random recipes for the course that fit the restrictions. Unknown keys are ignored."""
+    """Up to 20 random recipes for the course that fit the restrictions. Unknown keys are ignored.
+
+    The diet filters run in the database and only ids are loaded to pick the sample, so a click
+    no longer loads every recipe of the course with its instructions (#63).
+    """
     restrictions = set(restrictions or ())
-    matching = []
-    for recipe in Recipe.objects.filter(course=course).exclude(pk__in=list(exclude_ids)).order_by("pk"):
-        tags = set(recipe.diet_tags or [])
-        if any(tag not in tags for key, tag in REQUIRED_TAGS.items() if key in restrictions):
-            continue
-        if any(tag in tags for key, tag in EXCLUDED_TAGS.items() if key in restrictions):
-            continue
-        matching.append(recipe)
-    return random.sample(matching, min(CANDIDATE_LIMIT, len(matching)))
+    matching = Recipe.objects.filter(course=course).exclude(pk__in=list(exclude_ids))
+    for key, tag in REQUIRED_TAGS.items():
+        if key in restrictions:
+            matching = matching.filter(diet_tags__contains=[tag])
+    for key, tag in EXCLUDED_TAGS.items():
+        if key in restrictions:
+            matching = matching.exclude(diet_tags__contains=[tag])
+    ids = list(matching.values_list("pk", flat=True))
+    chosen = random.sample(ids, min(CANDIDATE_LIMIT, len(ids)))
+    # The instructions are long and never used for the prompt or the page.
+    recipes = Recipe.objects.filter(pk__in=chosen).defer("instructions")
+    return sorted(recipes, key=lambda recipe: chosen.index(recipe.pk))
 
 
 def _ingredient_names(recipe):
@@ -140,6 +149,21 @@ def _fallback(candidates, notice=FALLBACK_NOTICE):
 
 def suggest_dishes(*, course, theme, restrictions, wish="", exclude_ids=()):
     candidates = get_candidates(course, restrictions, exclude_ids)
+    restarted = False
+    if exclude_ids and len(candidates) < IDEA_COUNT:
+        # "Suggest others" has shown (nearly) everything: start again from the full pool.
+        full_pool = get_candidates(course, restrictions)
+        if len(full_pool) > len(candidates):
+            candidates, restarted = full_pool, True
+    result = _suggest(candidates, course, theme, restrictions, wish)
+    if restarted:
+        result.restarted = True
+        if result.ideas and not result.notice:
+            result.notice = SEEN_ALL_NOTICE
+    return result
+
+
+def _suggest(candidates, course, theme, restrictions, wish):
     if len(candidates) < IDEA_COUNT:
         return _fallback(candidates, notice=FEW_RECIPES_NOTICE if candidates else "")
     messages = build_messages(candidates, course, theme, restrictions, wish)
