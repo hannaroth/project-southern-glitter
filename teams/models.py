@@ -14,7 +14,7 @@ DIET_CHOICES = [
 
 VIBE_DEFAULT = 3
 VIBE_LOW_LABEL = "Candlelight and good conversation"
-VIBE_HIGH_LABEL = "Getting absolutely shit-faced"
+VIBE_HIGH_LABEL = "Dancing on the tables"
 
 
 def new_invite_token():
@@ -52,7 +52,7 @@ class Team(models.Model):
     preferred_course = models.CharField(
         max_length=20, choices=Course.choices, default=Course.NO_PREFERENCE
     )
-    # "Vibe check" (#82): 1 = candlelight and good conversation, 5 = getting absolutely shit-faced.
+    # "Vibe check" (#82): 1 = candlelight and good conversation, 5 = dancing on the tables.
     # db_default: deploys migrate while the old code still serves, and its sign-ups don't set it.
     vibe = models.PositiveSmallIntegerField(
         default=VIBE_DEFAULT, db_default=VIBE_DEFAULT, validators=[MinValueValidator(1), MaxValueValidator(5)]
