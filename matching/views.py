@@ -50,7 +50,7 @@ class PlanView(UserPassesTestMixin, View):
                 make_plan(dinner)
                 messages.success(request, "A new draft plan is ready. Check it, then publish it.")
             elif action == "publish":
-                publish_plan(dinner)
+                publish_plan(dinner, by=request.user)
                 messages.success(request, "The plan is published. It can no longer be changed.")
             else:
                 return HttpResponseBadRequest("Unknown action.")
