@@ -1,6 +1,7 @@
 import secrets
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 DIET_CHOICES = [
@@ -10,6 +11,10 @@ DIET_CHOICES = [
     ("dairy_free", "Dairy-free"),
     ("nut_allergy", "Nut allergy"),
 ]
+
+VIBE_DEFAULT = 3
+VIBE_LOW_LABEL = "Candlelight and good conversation"
+VIBE_HIGH_LABEL = "Dancing on the tables"
 
 
 def new_invite_token():
@@ -46,6 +51,11 @@ class Team(models.Model):
     dietary_notes = models.CharField(max_length=255, blank=True)  # free text
     preferred_course = models.CharField(
         max_length=20, choices=Course.choices, default=Course.NO_PREFERENCE
+    )
+    # "Vibe check" (#82): 1 = candlelight and good conversation, 5 = dancing on the tables.
+    # db_default: deploys migrate while the old code still serves, and its sign-ups don't set it.
+    vibe = models.PositiveSmallIntegerField(
+        default=VIBE_DEFAULT, db_default=VIBE_DEFAULT, validators=[MinValueValidator(1), MaxValueValidator(5)]
     )
     invite_token = models.CharField(max_length=64, unique=True, default=new_invite_token)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REGISTERED)

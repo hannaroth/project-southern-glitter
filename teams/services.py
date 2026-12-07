@@ -3,6 +3,8 @@
 from django.db.models import Q
 from django.utils import timezone
 
+from dinners.models import Dinner
+
 from .models import Team
 
 
@@ -37,7 +39,9 @@ def registered_count(dinner, *, exclude=None):
 
 
 def is_full(dinner):
-    """True once every spot is taken, so the next team goes on the waitlist."""
+    """True once every spot is taken, so the next team goes on the waitlist (never without a cap)."""
+    if dinner.team_cap is None:
+        return False
     return registered_count(dinner) >= dinner.team_cap
 
 
@@ -45,11 +49,13 @@ def assign_status(team):
     """Waitlist (#28): set and return the status of a team being created.
 
     REGISTERED while fewer than `team_cap` teams hold a spot, otherwise WAITLISTED.
+    A dinner without a cap (`team_cap` is None) has no limit, so nobody is waitlisted.
     A team holds its spot from sign-up, before its partner accepts (decided Nov 15).
     Call it inside the sign-up transaction that locks the dinner row, so two
     sign-ups can't both take the last spot.
     """
-    if registered_count(team.dinner, exclude=team) < team.dinner.team_cap:
+    cap = team.dinner.team_cap
+    if cap is None or registered_count(team.dinner, exclude=team) < cap:
         team.status = Team.Status.REGISTERED
     else:
         team.status = Team.Status.WAITLISTED
@@ -88,15 +94,34 @@ def promote_waitlist(dinner):
     has locked the dinner row, like sign-up and cancel do.
     """
     promoted = []
-    free = dinner.team_cap - registered_count(dinner)
-    if free <= 0:
-        return promoted
     waiting = Team.objects.filter(dinner=dinner, status=Team.Status.WAITLISTED).order_by("created_at", "id")
-    for team in waiting[:free]:
+    if dinner.team_cap is not None:
+        free = dinner.team_cap - registered_count(dinner)
+        if free <= 0:
+            return promoted
+        waiting = waiting[:free]
+    # Without a cap there is no limit, so every waitlisted team moves up.
+    for team in waiting:
         team.status = Team.Status.REGISTERED
         team.save(update_fields=["status"])
         promoted.append(team)
     return promoted
+
+
+def promote_after_cap_change(dinner):
+    """The cap was raised or cleared: move waitlisted teams up into the new free spots (#81).
+
+    Lowering a cap never removes anyone: teams that are registered stay registered, and the
+    new cap only decides who gets in from now on. Once the plan is published the set of
+    teams is final (replacing a dropout is #23), so nothing moves then. Call it inside a
+    transaction; it locks the dinner row like sign-up and cancel do. Returns the promoted teams.
+    """
+    from matching.models import MatchPlan
+
+    dinner = Dinner.objects.select_for_update().get(pk=dinner.pk)
+    if MatchPlan.objects.filter(dinner=dinner, status=MatchPlan.Status.PUBLISHED).exists():
+        return []
+    return promote_waitlist(dinner)
 
 
 def cancel_refusal(user, team):
@@ -107,4 +132,15 @@ def cancel_refusal(user, team):
         return "This team has already cancelled."
     if not signups_open(team.dinner):
         return "Sign-ups for this dinner are closed, so the team can no longer cancel here. Please contact the organizers."
+    return None
+
+
+def vibe_refusal(user, team):
+    """Why `user` may not change `team`'s vibe, or None if they may (#82)."""
+    if not team.is_member(user):
+        return "Only the two members of a team can change its vibe."
+    if team.status == Team.Status.CANCELLED:
+        return "This team has cancelled its sign-up."
+    if not signups_open(team.dinner):
+        return "Sign-ups for this dinner are closed, so the vibe can no longer be changed."
     return None

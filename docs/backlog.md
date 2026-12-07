@@ -273,7 +273,7 @@ Acceptance criteria:
 As a team, we want to say what kind of evening we're up for, so that we're matched with teams who want the same.
 
 Acceptance criteria:
-- The team sign-up form gets a "Vibe check" slider, as in our Lovable prototype: from "Candlelight and good conversation" to "Getting absolutely shit-faced". It is stored on the team (1 to 5) and can be changed until sign-ups close.
+- The team sign-up form gets a "Vibe check" slider, as in our Lovable prototype: from "Candlelight and good conversation" to "Dancing on the tables". It is stored on the team (1 to 5) and can be changed until sign-ups close.
 - The matching sends each team's vibe (a number, next to the team number only) to the AI, which tries to seat teams with a similar vibe together; the rule checker and the fallback rotation stay unchanged.
 - A new row in `docs/decisions.md` replaces the Nov 30 "AI matching inputs" row; tests cover the form, the stored value, and that the prompt contains the vibe but no names, emails or addresses.
 

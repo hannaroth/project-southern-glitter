@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
 from dinners.models import Dinner
+from dinners.permissions import can_manage_dinner
 
 from . import evaluation
 from .evening import build_evening, map_markers, my_team
@@ -15,12 +16,15 @@ from .services import PlanError, draft_plan, make_plan, matched_teams, publish_p
 
 
 class PlanView(UserPassesTestMixin, View):
-    """Admin page for a dinner's matching (#17): make a draft, review it, publish it."""
+    """Matching page for a dinner (#17): make a draft, review it, publish it. Staff and the dinner's own organizer (#81)."""
 
     raise_exception = True  # anonymous visitors get 403 too, not a login redirect
 
     def test_func(self):
-        return self.request.user.is_staff
+        dinner = Dinner.objects.filter(pk=self.kwargs["pk"]).first()
+        if dinner is None:
+            return self.request.user.is_staff  # staff then see a 404 for a dinner that doesn't exist
+        return can_manage_dinner(self.request.user, dinner)
 
     def get(self, request, pk):
         dinner = get_object_or_404(Dinner, pk=pk)
@@ -46,7 +50,7 @@ class PlanView(UserPassesTestMixin, View):
                 make_plan(dinner)
                 messages.success(request, "A new draft plan is ready. Check it, then publish it.")
             elif action == "publish":
-                publish_plan(dinner)
+                publish_plan(dinner, by=request.user)
                 messages.success(request, "The plan is published. It can no longer be changed.")
             else:
                 return HttpResponseBadRequest("Unknown action.")
