@@ -92,3 +92,34 @@ def save_plan(dinner, plan: Plan, source, notes="") -> MatchPlan:
                 stop = Stop.objects.create(plan=match_plan, course=course, host_team_id=host)
                 stop.guest_teams.set(guests)
     return match_plan
+
+
+class EvaluationRun(models.Model):
+    """One "Run with AI" click on the evaluation page (#34): the AI's plan for a saved scenario,
+    scored next to the fallback rotation. The scenarios live in code (`matching/evaluation.py`)."""
+
+    scenario = models.CharField(max_length=40)  # a key of evaluation.SCENARIOS_BY_KEY
+    model_name = models.CharField(max_length=100)  # the OpenRouter model asked
+    source = models.CharField(max_length=20, choices=MatchPlan.Source.choices)  # "ai" = the AI's plan was valid
+    notes = models.TextField(blank=True)  # why the AI's plan wasn't used, if it wasn't
+    ai_calls = models.PositiveSmallIntegerField(default=0)
+    seconds = models.FloatField(default=0)
+    ai_km = models.FloatField(null=True, blank=True)
+    ai_longest_leg_km = models.FloatField(null=True, blank=True)
+    ai_unknown_legs = models.PositiveSmallIntegerField(null=True, blank=True)
+    ai_preference_hits = models.PositiveSmallIntegerField(null=True, blank=True)
+    fallback_km = models.FloatField()
+    fallback_longest_leg_km = models.FloatField()
+    fallback_unknown_legs = models.PositiveSmallIntegerField(default=0)
+    fallback_preference_hits = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.scenario} with {self.model_name}: {self.get_source_display()}"
+
+    @property
+    def ai_valid(self):
+        return self.source == MatchPlan.Source.AI
