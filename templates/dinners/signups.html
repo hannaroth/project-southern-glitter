@@ -6,7 +6,7 @@
   <p><strong>{{ dinner.title }}</strong> · {{ dinner.date|date:"D, M j, Y" }}</p>
   <article id="summary">
     <p><strong>{{ registered|length }}</strong> registered team{{ registered|length|pluralize }}
-      ({{ complete_count }} complete){% if dinner.team_cap %}, cap {{ dinner.team_cap }}{% else %}, no cap{% endif %}
+      ({{ complete_count }} complete){% if dinner.team_cap is not None %}, cap {{ dinner.team_cap }}{% else %}, no cap{% endif %}
       · <strong>{{ waitlisted|length }}</strong> on the waitlist</p>
     <p><small>Only complete registered teams (with a partner) are matched. Home addresses are not shown here; each team sees only its own, and the plan reaches teams through their own page.</small></p>
     <div class="actions">
@@ -47,7 +47,7 @@
         {% endfor %}
       </ol>
       <p><small>Waitlisted teams move up in sign-up order when a team cancels or you raise or clear the cap.</small></p>
-    {% elif dinner.team_cap %}
+    {% elif dinner.team_cap is not None %}
       <p>Nobody is waitlisted.</p>
     {% else %}
       <p>This dinner has no team cap, so nobody is waitlisted.</p>
