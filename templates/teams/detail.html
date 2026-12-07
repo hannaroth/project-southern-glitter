@@ -7,7 +7,7 @@
   <article>
     {% if waitlist_position %}
       <p id="waitlist" role="note"><strong>Waitlist position:</strong> {{ waitlist_position }}.
-        The dinner is full ({{ dinner.team_cap }} team{{ dinner.team_cap|pluralize }}), so you're in line in sign-up order and keep your place.</p>
+        The dinner is full{% if dinner.team_cap %} ({{ dinner.team_cap }} team{{ dinner.team_cap|pluralize }}){% endif %}, so you're in line in sign-up order and keep your place.</p>
     {% endif %}
     <dl class="facts-list">
       <dt>Status</dt>

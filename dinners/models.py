@@ -16,7 +16,8 @@ class Dinner(models.Model):
     # Where the after-party is on the My Dinner map (#18); optional, no map marker without them.
     after_party_latitude = models.FloatField(null=True, blank=True)
     after_party_longitude = models.FloatField(null=True, blank=True)
-    team_cap = models.PositiveIntegerField()
+    # Empty = no limit: then nobody is ever waitlisted (#81). Nullable also keeps old code's inserts working.
+    team_cap = models.PositiveIntegerField(null=True, blank=True)
     signup_deadline = models.DateTimeField()
     # Who runs this dinner (#81): the organizer who created it. Null for dinners made by our
     # team (staff manage every dinner anyway). Nullable so the old code, still serving while
