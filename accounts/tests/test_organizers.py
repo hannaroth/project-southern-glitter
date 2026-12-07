@@ -121,3 +121,21 @@ class OrganizerDjangoAdminTests(TestCase):
                 if response.status_code == 302:
                     self.assertIn("/admin/login/", response["Location"])
         self.assertNotContains(self.client.get("/"), 'href="/admin/"')
+
+
+class OrganizersBadInputTests(TestCase):
+    def setUp(self):
+        self.staff = make_user("staff@example.com", is_staff=True)
+        self.client.force_login(self.staff)
+
+    def test_remove_with_a_missing_or_non_numeric_user_is_a_friendly_error(self):
+        for value in (None, "", "abc", "1.5", "-1", "9" * 40, "\x00"):
+            data = {"action": "remove"} if value is None else {"action": "remove", "user": value}
+            response = self.client.post(URL, data, follow=True)
+            self.assertEqual(response.status_code, 200, value)
+            self.assertContains(response, "That person is not an organizer.")
+
+    def test_add_with_a_nul_character_in_the_email_is_a_friendly_error(self):
+        response = self.client.post(URL, {"action": "add", "email": "a\x00b@example.com"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "There is no account with that email address")
