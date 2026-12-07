@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -17,6 +18,17 @@ class Dinner(models.Model):
     after_party_longitude = models.FloatField(null=True, blank=True)
     team_cap = models.PositiveIntegerField()
     signup_deadline = models.DateTimeField()
+    # Who runs this dinner (#81): the organizer who created it. Null for dinners made by our
+    # team (staff manage every dinner anyway). Nullable so the old code, still serving while
+    # a deploy migrates, can keep inserting dinners without it.
+    organizer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="organized_dinners",
+        editable=False,
+    )
 
     class Meta:
         ordering = ["date", "title"]

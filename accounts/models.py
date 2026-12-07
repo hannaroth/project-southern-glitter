@@ -37,6 +37,10 @@ class User(AbstractUser):
 
     username = None
     email = models.EmailField("email address", unique=True)
+    # Organizer role (#81): may create dinners and run the ones they created. Never together
+    # with is_staff (the staff page refuses it). db_default: deploys run migrations while the
+    # old code is still serving, and its sign-ups insert users without knowing this column.
+    is_organizer = models.BooleanField("organizer", default=False, db_default=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
