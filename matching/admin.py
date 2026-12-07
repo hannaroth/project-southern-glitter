@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import MatchPlan, Stop
+from .models import EvaluationRun, MatchPlan, Stop
 
 
 class StopInline(admin.TabularInline):
@@ -21,4 +21,18 @@ class MatchPlanAdmin(admin.ModelAdmin):
     inlines = [StopInline]
 
     def has_add_permission(self, request):
+        return False
+
+
+@admin.register(EvaluationRun)
+class EvaluationRunAdmin(admin.ModelAdmin):
+    """Read-only; runs are made on the evaluation page (#34). Deleting a test run is allowed."""
+
+    list_display = ("created_at", "scenario", "model_name", "source", "ai_km", "fallback_km")
+    list_filter = ("scenario", "model_name", "source")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False

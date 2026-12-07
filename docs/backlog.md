@@ -252,6 +252,31 @@ As an admin, I want a waitlisted team to take over a dropped team's place, so th
 
 As a student, I want to sign in by clicking a link sent to my email, so that I don't need a password.
 
+### Organizers create and manage their own dinners
+
+`user story` · Sprint 4 · #81 (added Dec 2)
+
+As an organizer, I want to create and run my own dinner in the app, so that I can host a running dinner without access to anyone else's data or the Django admin.
+
+Acceptance criteria:
+- An organizer role: our team (staff) can make any user an organizer in the app. Organizers are not staff and cannot open the Django admin.
+- An organizer can create a dinner on a "New dinner" page in the app's design (title, theme, date, start times for the three courses, after-party name and address, sign-up deadline, team cap) and becomes that dinner's organizer.
+- For their own dinners only, an organizer can edit the dinner, see the sign-ups and waitlist, make the matching plan and publish it. Other dinners, other users and the Django admin stay closed (403).
+- The team cap can be left empty for "no limit"; then nobody is waitlisted, and the plan page explains if the team count isn't a multiple of 3.
+- Staff keep full access to every dinner.
+- Tests cover: creating and editing as an organizer, an organizer refused another organizer's dinner and the Django admin, a participant refused the organizer pages, matching and publishing as an organizer, and the waitlist with and without a cap.
+
+### Vibe check at sign-up, used in the matching
+
+`user story` · Sprint 4 · #82 (added Dec 2)
+
+As a team, we want to say what kind of evening we're up for, so that we're matched with teams who want the same.
+
+Acceptance criteria:
+- The team sign-up form gets a "Vibe check" slider, as in our Lovable prototype: from "Candlelight and good conversation" to "Getting absolutely shit-faced". It is stored on the team (1 to 5) and can be changed until sign-ups close.
+- The matching sends each team's vibe (a number, next to the team number only) to the AI, which tries to seat teams with a similar vibe together; the rule checker and the fallback rotation stay unchanged.
+- A new row in `docs/decisions.md` replaces the Nov 30 "AI matching inputs" row; tests cover the form, the stored value, and that the prompt contains the vibe but no names, emails or addresses.
+
 ### Prepare production for the A/B run
 
 `task` · Sprint 4
