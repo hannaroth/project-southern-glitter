@@ -8,7 +8,7 @@ from django.views import View
 from django.views.generic import DetailView, ListView
 
 from matching.models import MatchPlan
-from matching.services import team_name
+from matching.services import published_plan, team_name
 from teams.models import Team
 from teams.services import active_team_for, promote_after_cap_change
 
@@ -101,14 +101,18 @@ class NewDinnerView(CanCreateMixin, View):
 class EditDinnerView(CanManageMixin, View):
     def get(self, request, pk):
         dinner = get_object_or_404(Dinner, pk=pk)
-        return render(request, "dinners/form.html", {"form": DinnerForm(instance=dinner), "dinner": dinner})
+        locked = not request.user.is_staff and published_plan(dinner) is not None
+        form = DinnerForm(instance=dinner, schedule_locked=locked)
+        return render(request, "dinners/form.html", {"form": form, "dinner": dinner})
 
     def post(self, request, pk):
         get_object_or_404(Dinner, pk=pk)
         with transaction.atomic():
             # Same lock as sign-up and cancel, so a cap change and a sign-up can't race for a spot.
             dinner = Dinner.objects.select_for_update().get(pk=pk)
-            form = DinnerForm(request.POST, instance=dinner)  # the organizer is not a field: never changed here
+            locked = not request.user.is_staff and published_plan(dinner) is not None
+            # the organizer is not a field: never changed here
+            form = DinnerForm(request.POST, instance=dinner, schedule_locked=locked)
             if not form.is_valid():
                 return render(request, "dinners/form.html", {"form": form, "dinner": dinner})
             form.save()

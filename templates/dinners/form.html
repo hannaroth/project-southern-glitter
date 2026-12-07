@@ -11,6 +11,9 @@
     {% if not dinner %}
       <p>You'll be this dinner's organizer: you can edit it, see who signs up and make and publish the matching plan.</p>
     {% endif %}
+    {% if form.schedule_locked %}
+      <p id="schedule-locked"><mark>The plan is published, so the date, course times and sign-up deadline are locked: teams see their host addresses a set time before each course. Everything else can still be changed. Our team can change the schedule if you really need it.</mark></p>
+    {% endif %}
     <form method="post" novalidate>
       {% csrf_token %}
       {{ form.as_p }}
