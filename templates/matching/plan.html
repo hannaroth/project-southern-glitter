@@ -65,4 +65,8 @@
       {% if plan %}<p><small>A new plan replaces this draft. Publishing makes it final.</small></p>{% endif %}
     </form>
   {% endif %}
+
+  {% if user.is_staff %}
+  <p id="evaluation-link"><small><a href="{% url 'matching:evaluation' %}">Matching evaluation: AI vs fallback on saved team lists</a></small></p>
+  {% endif %}
 {% endblock %}

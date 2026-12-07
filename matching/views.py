@@ -8,8 +8,9 @@ from django.views import View
 from dinners.models import Dinner
 from dinners.permissions import can_manage_dinner
 
+from . import evaluation
 from .evening import build_evening, map_markers, my_team
-from .models import Stop
+from .models import EvaluationRun, Stop
 from .rules import COURSES, team_count_problem
 from .services import PlanError, draft_plan, make_plan, matched_teams, publish_plan, published_plan, team_name
 
@@ -56,6 +57,62 @@ class PlanView(UserPassesTestMixin, View):
         except PlanError as error:
             messages.error(request, str(error))
         return redirect("matching:plan", pk=dinner.pk)
+
+
+class EvaluationView(UserPassesTestMixin, View):
+    """Staff page for the matching evaluation set (#34): AI vs fallback on saved scenarios.
+
+    Showing the page is free (the fallback is computed here). Each "Run with AI" click asks
+    OpenRouter for one scenario's plan, so clicks are capped at evaluation.DAILY_AI_RUNS a day.
+    """
+
+    raise_exception = True
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def get(self, request):
+        runs = list(EvaluationRun.objects.all())
+        rows = [
+            {
+                "scenario": scenario,
+                "team_count": len(scenario.teams),
+                "fallback": evaluation.fallback_score(scenario),
+                "summary": evaluation.summary(runs, scenario),
+            }
+            for scenario in evaluation.SCENARIOS
+        ]
+        return render(
+            request,
+            "matching/evaluation.html",
+            {
+                "rows": rows,
+                "runs": runs[:50],
+                "runs_left": evaluation.ai_runs_left_today(),
+                "daily_limit": evaluation.DAILY_AI_RUNS,
+                "model_name": evaluation.model_name(),
+            },
+        )
+
+    def post(self, request):
+        scenario = evaluation.SCENARIOS_BY_KEY.get(request.POST.get("scenario", ""))
+        if scenario is None:
+            return HttpResponseBadRequest("Unknown scenario.")
+        if evaluation.ai_runs_left_today() <= 0:
+            messages.error(
+                request, f"Today's limit of {evaluation.DAILY_AI_RUNS} AI runs is reached. Try again tomorrow."
+            )
+            return redirect("matching:evaluation")
+        run = evaluation.run_with_ai(scenario)
+        if run.ai_valid:
+            messages.success(
+                request,
+                f"{scenario.title}: the AI's plan is valid, {run.ai_km} km in total "
+                f"(fallback {run.fallback_km} km).",
+            )
+        else:
+            messages.error(request, f"{scenario.title}: no valid AI plan. {run.notes}")
+        return redirect("matching:evaluation")
 
 
 class MyDinnerView(LoginRequiredMixin, View):
