@@ -184,6 +184,26 @@ class ReplaceTeamPageTests(ReplaceTestCase):
         self.assertEqual(self.client.post(self.url, {"team": self.teams[0].pk}).status_code, 403)
         self.assertEqual(Team.objects.get(pk=self.teams[0].pk).status, Team.Status.REGISTERED)
 
+    def test_the_dinners_organizer_may_replace_another_organizer_may_not(self):
+        self.publish()
+        organizer = make_user("org@example.com", is_organizer=True)
+        other = make_user("other-org@example.com", is_organizer=True)
+        self.dinner.organizer = organizer
+        self.dinner.save(update_fields=["organizer"])
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(self.url, {"team": self.teams[0].pk}).status_code, 403)
+        self.assertEqual(Team.objects.get(pk=self.teams[0].pk).status, Team.Status.REGISTERED)
+        self.client.force_login(organizer)
+        response = self.client.post(self.url, {"team": self.teams[0].pk}, follow=True)
+        self.assertContains(response, "take over from")
+        self.assertEqual(Team.objects.get(pk=self.teams[0].pk).status, Team.Status.CANCELLED)
+
+    def test_unknown_dinner(self):
+        url = reverse("matching:replace_team", args=[999999])
+        self.assertEqual(self.client.post(url, {"team": 1}).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.post(url, {"team": 1}).status_code, 404)
+
     def test_get_is_not_allowed(self):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(self.url).status_code, 405)
