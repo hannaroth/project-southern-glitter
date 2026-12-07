@@ -3,6 +3,9 @@
 {% if current_team %}
   <li><a href="{% url 'teams:detail' current_team.pk %}">My team</a></li>
 {% endif %}
+{% if user.is_staff or user.is_organizer %}
+  <li><a href="{% url 'dinners:organize' %}">Organize</a></li>
+{% endif %}
 {% if user.is_staff %}
   <li><a href="{% url 'admin:index' %}">Admin</a></li>
 {% endif %}
