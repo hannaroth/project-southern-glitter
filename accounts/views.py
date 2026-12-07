@@ -70,7 +70,7 @@ class OrganizersView(UserPassesTestMixin, View):
         action = request.POST.get("action")
         if action == "add":
             email = request.POST.get("email", "").strip().lower()
-            user = User.objects.filter(email=email).first()
+            user = None if "\x00" in email else User.objects.filter(email=email).first()
             if user is None:
                 messages.error(request, "There is no account with that email address. They need to sign up first.")
                 return self.page(request, email)
@@ -84,7 +84,9 @@ class OrganizersView(UserPassesTestMixin, View):
                 user.save(update_fields=["is_organizer"])
                 messages.success(request, f"{user.email} is now an organizer.")
         elif action == "remove":
-            user = User.objects.filter(pk=request.POST.get("user"), is_organizer=True).first()
+            raw = request.POST.get("user", "")
+            pk = int(raw) if raw.isascii() and raw.isdigit() and len(raw) < 10 else None
+            user = User.objects.filter(pk=pk, is_organizer=True).first() if pk is not None else None
             if user is None:
                 messages.error(request, "That person is not an organizer.")
             else:
