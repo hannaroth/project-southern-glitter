@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Organizers · Running Dinner New Haven{% endblock %}
+{% block content %}
+  <article class="narrow">
+    <h1>Organizers</h1>
+    <p>An organizer can create dinners and run their own: edit them, see the sign-ups and make and publish the matching plan. They can't open the Django admin and can't see other dinners' sign-ups or any team's address.</p>
+    <form method="post" action="{% url 'organizers' %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add">
+      <label for="organizer-email">Email of an existing account</label>
+      <input type="email" id="organizer-email" name="email" value="{{ email }}" required autocomplete="off">
+      <button type="submit">Make organizer</button>
+    </form>
+  </article>
+  <article class="narrow" id="organizer-list">
+    <h2>Current organizers</h2>
+    {% for organizer in organizers %}
+      <form method="post" action="{% url 'organizers' %}" class="organizer-row">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="remove">
+        <input type="hidden" name="user" value="{{ organizer.pk }}">
+        <span>{{ organizer.email }}{% if organizer.first_name %} <small>({{ organizer.display_name }})</small>{% endif %}</span>
+        <button type="submit" class="outline secondary">Remove</button>
+      </form>
+    {% empty %}
+      <p>Nobody yet.</p>
+    {% endfor %}
+  </article>
+{% endblock %}
