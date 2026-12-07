@@ -9,6 +9,22 @@ import urllib.request
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "google/gemini-2.5-flash-lite"
 TIMEOUT_SECONDS = 20
+# Some models "think" before answering unless told not to; Claude Haiku 5.5 does so by default
+# (adaptive thinking at effort medium), which can take longer than our 20 s. Our answers are short
+# JSON, so thinking is off unless OPENROUTER_REASONING asks for an effort (decided Dec 7).
+DEFAULT_REASONING = "none"
+REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high")
+MAX_TOKENS = 4000  # shared with any thinking; our longest reply (18-team plan, dish ideas) is far below
+
+
+def reasoning_setting():
+    """The OpenRouter `reasoning` field from OPENROUTER_REASONING: off by default, or an effort level."""
+    effort = os.environ.get("OPENROUTER_REASONING", "").strip().lower() or DEFAULT_REASONING
+    if effort not in REASONING_EFFORTS:
+        effort = DEFAULT_REASONING
+    if effort == "none":
+        return {"enabled": False}
+    return {"effort": effort}
 
 
 class OpenRouterError(Exception):
@@ -54,6 +70,10 @@ def chat_json(messages, *, model=None, timeout=None):
             "model": model,
             "messages": messages,
             "response_format": {"type": "json_object"},
+            "reasoning": reasoning_setting(),
+            "max_tokens": MAX_TOKENS,
+            # The provider that answers fastest right now, so short calls stay under our timeout.
+            "provider": {"sort": "latency"},
         }
     ).encode("utf-8")
     request = urllib.request.Request(
