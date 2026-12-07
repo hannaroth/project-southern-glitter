@@ -108,3 +108,14 @@ def cancel_refusal(user, team):
     if not signups_open(team.dinner):
         return "Sign-ups for this dinner are closed, so the team can no longer cancel here. Please contact the organizers."
     return None
+
+
+def vibe_refusal(user, team):
+    """Why `user` may not change `team`'s vibe, or None if they may (#82)."""
+    if not team.is_member(user):
+        return "Only the two members of a team can change its vibe."
+    if team.status == Team.Status.CANCELLED:
+        return "This team has cancelled its sign-up."
+    if not signups_open(team.dinner):
+        return "Sign-ups for this dinner are closed, so the vibe can no longer be changed."
+    return None

@@ -363,3 +363,7 @@ dl.facts-list dd { margin: 0; }
   dl.facts-list dd { margin-bottom: 0.6rem; }
   main article { box-shadow: var(--rd-shadow-sm); }
 }
+
+/* Vibe check slider (#82): the two end labels sit under the ends and wrap on narrow screens. */
+.vibe-labels { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.vibe-labels small:last-child { text-align: right; }

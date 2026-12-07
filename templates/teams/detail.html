@@ -26,7 +26,17 @@
       {% endif %}
       <dt>Course we'd like to host</dt>
       <dd>{{ team.get_preferred_course_display }}</dd>
+      <dt>Vibe check</dt>
+      <dd>{{ team.vibe }} of 5</dd>
     </dl>
+    {% if vibe_form %}
+      <form method="post" action="{% url 'teams:vibe' team.pk %}" id="vibe-form">
+        {% csrf_token %}
+        {{ vibe_form.as_p }}
+        <button type="submit" class="secondary">Save vibe</button>
+        <small>You can change it until {{ dinner.signup_deadline|date:"D, M j, g:i A" }}.</small>
+      </form>
+    {% endif %}
   </article>
   {% if invite_url %}
     <article>
