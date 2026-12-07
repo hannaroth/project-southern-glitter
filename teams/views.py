@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 from dinners.models import Dinner
 from matching.models import MatchPlan
 
-from .forms import TeamSignupForm
+from .forms import TeamSignupForm, VibeForm
 from .geocode import geocode_team_after_commit
 from .models import Team
 from .services import (
@@ -21,6 +21,7 @@ from .services import (
     is_full,
     promote_waitlist,
     signups_open,
+    vibe_refusal,
     waitlist_position,
 )
 
@@ -101,6 +102,7 @@ def detail(request, pk):
             "signups_open": signups_open(team.dinner),
             "waitlist_position": waitlist_position(team),
             "can_cancel": cancel_refusal(request.user, team) is None,
+            "vibe_form": VibeForm(instance=team) if vibe_refusal(request.user, team) is None else None,
             # The My Dinner page (#18) is for members of a registered, complete team once the plan is out.
             "show_my_dinner": team.is_member(request.user)
             and team.status == Team.Status.REGISTERED
@@ -169,3 +171,23 @@ def cancel(request, pk):
         messages.error(request, refusal)
         return redirect("teams:detail", pk=team.pk)
     return render(request, "teams/cancel.html", {"team": team, "dinner": team.dinner})
+
+
+@login_required
+@require_http_methods(["POST"])
+def change_vibe(request, pk):
+    """Either partner changes the team's vibe until sign-ups close (#82)."""
+    team = get_object_or_404(Team.objects.select_related("dinner"), pk=pk)
+    if not team.is_member(request.user):
+        raise Http404
+    refusal = vibe_refusal(request.user, team)
+    if refusal is None:
+        form = VibeForm(request.POST, instance=team)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Your vibe check is saved.")
+        else:
+            refusal = "The vibe must be a whole number from 1 to 5."
+    if refusal:
+        messages.error(request, refusal)
+    return redirect("teams:detail", pk=team.pk)

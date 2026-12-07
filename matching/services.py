@@ -7,7 +7,7 @@ from dinners.models import Dinner
 
 from . import ai
 from .models import MatchPlan, save_plan
-from .rules import check_plan
+from .rules import COURSES, check_plan
 
 
 ALREADY_PUBLISHED = "This dinner's plan is already published and can't be changed."
@@ -74,10 +74,30 @@ def make_plan(dinner):
             raise PlanError(str(error)) from error
 
 
-def publish_plan(dinner):
-    """Publish the dinner's draft; from then on the plan is read-only."""
+REVEAL_ALREADY_PASSED = (
+    "You can't publish this plan: the addresses of the {course} hosts are already due to be shown "
+    "to the teams. Move the dinner date and course times to the future first, then publish. "
+    "(Our team can publish it for you if the dinner really is about to start.)"
+)
+
+
+def publish_plan(dinner, by=None):
+    """Publish the dinner's draft; from then on the plan is read-only.
+
+    `by` is the user publishing. A non-staff user (an organizer, #81) may not publish once any
+    course's address reveal time has passed: they could otherwise backdate the dinner, read the
+    host addresses on My Dinner and change it back. Checked on the freshly read, locked row, so
+    it can't race an edit. `by=None` (the seed command) and staff are not restricted.
+    """
+    from .evening import reveal_time
+
     with transaction.atomic():
-        Dinner.objects.select_for_update().get(pk=dinner.pk)
+        dinner = Dinner.objects.select_for_update().get(pk=dinner.pk)
+        if by is not None and not by.is_staff:
+            now = timezone.now()
+            for course in COURSES:
+                if reveal_time(dinner, course) <= now:
+                    raise PlanError(REVEAL_ALREADY_PASSED.format(course=course))
         if published_plan(dinner):
             raise PlanError("This dinner's plan is already published.")
         draft = draft_plan(dinner)

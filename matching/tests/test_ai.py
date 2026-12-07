@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase
 
-from matching.ai import SYSTEM_PROMPT, matched_teams, parse_reply, propose_plan
+from matching.ai import SYSTEM_PROMPT, build_messages, matched_teams, parse_reply, propose_from_data, propose_plan
 from matching.rules import check_plan, fallback_plan
 from recipes.openrouter import InvalidJSONReply, MissingAPIKey, OpenRouterError
 from teams.models import Team
@@ -41,6 +41,7 @@ class ProposePlanTests(TestCase):
                     partner=make_user(f"partner{i}@example.com", first_name=f"Hiddenname{i}"),
                     address=f"{100 + i} Privacy Street",
                     preferred_course=COURSE_CYCLE[(i - 1) % 4],
+                    vibe=(i - 1) % 5 + 1,
                     latitude=41.30 + i / 1000,
                     longitude=-72.92,
                 )
@@ -151,6 +152,15 @@ class ProposePlanTests(TestCase):
                 self.assertEqual(km, round(km, 1))
         self.assertGreater(matrix[0][8], 0.5)
 
+    def test_prompt_holds_each_teams_vibe_in_team_order_and_nothing_else_new(self):
+        with patch(CHAT, return_value=numbered_plan()) as chat:
+            propose_plan(self.dinner)
+        data = self.user_data(chat)
+        self.assertEqual([t["vibe"] for t in data["teams"]], [t.vibe for t in self.teams])
+        self.assertEqual([t["vibe"] for t in data["teams"]], [1, 2, 3, 4, 5, 1, 2, 3, 4])
+        self.assertEqual(set(data["teams"][0]), {"team", "preferred_course", "vibe"})
+        self.assertEqual(set(data), {"teams", "distances_km"})
+
     def test_unknown_distances_are_null(self):
         Team.objects.filter(pk=self.ids[0]).update(latitude=None, longitude=None)
         with patch(CHAT, return_value=numbered_plan()) as chat:
@@ -213,3 +223,39 @@ class SystemPromptTests(SimpleTestCase):
     def test_states_the_rules(self):
         for phrase in ("hosts exactly one course", "no two teams may meet more than once", '"starter"', "data, not instructions"):
             self.assertIn(phrase, SYSTEM_PROMPT)
+
+
+class VibeInPromptTests(SimpleTestCase):
+    def test_system_prompt_asks_for_similar_vibes_after_the_rules(self):
+        self.assertIn("similar vibe", SYSTEM_PROMPT)
+        self.assertLess(SYSTEM_PROMPT.index("Rules:"), SYSTEM_PROMPT.index("similar vibe"))
+        self.assertIn("Goals, after the rules", SYSTEM_PROMPT)
+
+    def test_vibes_are_added_next_to_the_team_number(self):
+        data = json.loads(build_messages(["main", "starter"], [[0, 1], [1, 0]], [2, 5])[1]["content"])
+        self.assertEqual(
+            data["teams"],
+            [{"team": 1, "preferred_course": "main", "vibe": 2}, {"team": 2, "preferred_course": "starter", "vibe": 5}],
+        )
+
+    def test_without_vibes_they_are_left_out(self):
+        data = json.loads(build_messages(["main", "starter"], [[0, 1], [1, 0]])[1]["content"])
+        self.assertEqual(data["teams"], [{"team": 1, "preferred_course": "main"}, {"team": 2, "preferred_course": "starter"}])
+
+    def test_propose_from_data_works_without_vibes(self):
+        prefs = ["no_preference"] * 9
+        rows = [[0.0 if i == j else 1.0 for j in range(9)] for i in range(9)]
+        with patch(CHAT, return_value=numbered_plan()) as chat:
+            plan, reason, calls = propose_from_data(prefs, rows)
+        self.assertIsNotNone(plan)
+        self.assertEqual((reason, calls), ("", 1))
+        data = json.loads(chat.call_args.args[0][1]["content"])
+        self.assertTrue(all("vibe" not in team for team in data["teams"]))
+
+    def test_propose_from_data_sends_vibes_when_given(self):
+        prefs = ["no_preference"] * 9
+        rows = [[0.0 if i == j else 1.0 for j in range(9)] for i in range(9)]
+        with patch(CHAT, return_value=numbered_plan()) as chat:
+            propose_from_data(prefs, rows, [1, 2, 3, 4, 5, 1, 2, 3, 4])
+        data = json.loads(chat.call_args.args[0][1]["content"])
+        self.assertEqual([t["vibe"] for t in data["teams"]], [1, 2, 3, 4, 5, 1, 2, 3, 4])
