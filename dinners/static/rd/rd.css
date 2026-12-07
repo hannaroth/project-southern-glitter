@@ -337,7 +337,8 @@ dl.facts-list dd { margin: 0; }
 .organizer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
 .organizer-row span { overflow-wrap: anywhere; }
 .organizer-row button { width: auto; margin: 0; }
-.table-scroll { overflow-x: auto; }
+.team-list { padding-left: 1.5rem; }
+.team-list li { margin-bottom: 0.9rem; padding-left: 0.25rem; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 1rem; }
 
 /* ---------- Phones (375 px) ---------- */

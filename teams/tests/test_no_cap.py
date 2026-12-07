@@ -14,7 +14,7 @@ from teams.services import (
 )
 
 from .helpers import make_dinner, make_user
-from .test_waitlist import FORM, new_team, sign_up
+from .test_waitlist import new_team, sign_up
 
 
 class NoCapStatusTests(TestCase):

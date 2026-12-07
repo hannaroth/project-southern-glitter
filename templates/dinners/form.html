@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{% if dinner %}Edit dinner{% else %}New dinner{% endif %} · Running Dinner New Haven{% endblock %}
+{% block content %}
+  {% if dinner %}
+    <p class="narrow"><a href="{% url 'dinners:detail' dinner.pk %}">&larr; Back to the dinner</a></p>
+  {% else %}
+    <p class="narrow"><a href="{% url 'dinners:organize' %}">&larr; Organize</a></p>
+  {% endif %}
+  <article class="narrow">
+    <h1>{% if dinner %}Edit dinner{% else %}New dinner{% endif %}</h1>
+    {% if not dinner %}
+      <p>You'll be this dinner's organizer: you can edit it, see who signs up and make and publish the matching plan.</p>
+    {% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.as_p }}
+      <p><small>Times are New Haven time.</small></p>
+      <div class="actions">
+        <button type="submit">{% if dinner %}Save changes{% else %}Create dinner{% endif %}</button>
+      </div>
+    </form>
+  </article>
+{% endblock %}

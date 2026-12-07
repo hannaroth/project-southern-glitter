@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Sign-ups · {{ dinner.title }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'dinners:detail' dinner.pk %}">&larr; {{ dinner.title }}</a></p>
+  <h1>Sign-ups</h1>
+  <p><strong>{{ dinner.title }}</strong> · {{ dinner.date|date:"D, M j, Y" }}</p>
+  <article id="summary">
+    <p><strong>{{ registered|length }}</strong> registered team{{ registered|length|pluralize }}
+      ({{ complete_count }} complete){% if dinner.team_cap %}, cap {{ dinner.team_cap }}{% else %}, no cap{% endif %}
+      · <strong>{{ waitlisted|length }}</strong> on the waitlist</p>
+    <p><small>Only complete registered teams (with a partner) are matched. Home addresses are not shown here; each team sees only its own, and the plan reaches teams through their own page.</small></p>
+    <div class="actions">
+      <a href="{% url 'dinners:edit' dinner.pk %}">Edit dinner</a>
+      <a href="{% url 'matching:plan' dinner.pk %}">Matching plan</a>
+    </div>
+  </article>
+
+  <article id="registered">
+    <h2>Registered</h2>
+    {% if registered %}
+      <ol class="team-list">
+        {% for row in registered %}
+          <li>
+            <strong>{{ row.name }}</strong>
+            <span class="status-badge">{% if row.complete %}Complete{% else %}Partner not joined yet{% endif %}</span><br>
+            <small>Diets: {% for label in row.diets %}{{ label }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}{% if row.notes %} · {{ row.notes }}{% endif %}</small><br>
+            <small>Would like to host: {{ row.course }}</small>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p>No teams yet.</p>
+    {% endif %}
+  </article>
+
+  <article id="waitlist">
+    <h2>Waitlist</h2>
+    {% if waitlisted %}
+      <ol class="team-list">
+        {% for row in waitlisted %}
+          <li>
+            <strong>{{ row.name }}</strong>
+            <span class="status-badge waitlisted">Waitlist place {{ row.position }}</span>
+            {% if not row.complete %}<span class="status-badge cancelled">Partner not joined yet</span>{% endif %}<br>
+            <small>Diets: {% for label in row.diets %}{{ label }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}{% if row.notes %} · {{ row.notes }}{% endif %}</small>
+          </li>
+        {% endfor %}
+      </ol>
+      <p><small>Waitlisted teams move up in sign-up order when a team cancels or you raise or clear the cap.</small></p>
+    {% elif dinner.team_cap %}
+      <p>Nobody is waitlisted.</p>
+    {% else %}
+      <p>This dinner has no team cap, so nobody is waitlisted.</p>
+    {% endif %}
+  </article>
+
+  {% if cancelled %}
+    <article id="cancelled">
+      <h2>Cancelled</h2>
+      <ul>{% for row in cancelled %}<li>{{ row.name }}</li>{% endfor %}</ul>
+    </article>
+  {% endif %}
+{% endblock %}

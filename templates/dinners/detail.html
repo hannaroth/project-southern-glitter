@@ -27,8 +27,9 @@
       <p><strong>After-party:</strong> {{ dinner.after_party_name }}</p>
     </div>
     <p><small>{% if dinner.team_cap %}Up to {{ dinner.team_cap }} teams of two{% else %}No limit on the number of teams{% endif %}. Each team hosts one course at home and eats the other two at other teams' homes.</small></p>
-    {% if user.is_staff %}
-      <p id="staff-plan-link"><a href="{% url 'matching:plan' dinner.pk %}">Matching plan (admin)</a></p>
+    {% if can_manage %}
+      <p id="staff-plan-link"><a href="{% url 'matching:plan' dinner.pk %}">Matching plan{% if user.is_staff %} (admin){% endif %}</a></p>
+      <p id="manage-links"><a href="{% url 'dinners:edit' dinner.pk %}">Edit dinner</a> · <a href="{% url 'dinners:signups' dinner.pk %}">Sign-ups</a></p>
     {% endif %}
 
     <footer id="join" class="join-box">
