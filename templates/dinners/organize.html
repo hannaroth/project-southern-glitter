@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Organize · Running Dinner New Haven{% endblock %}
+{% block content %}
+  <h1 class="section-title">{% if user.is_staff %}All <span>dinners</span>{% else %}Your <span>dinners</span>{% endif %}</h1>
+  <div class="actions">
+    <a href="{% url 'dinners:new' %}" role="button">New dinner</a>
+    {% if user.is_staff %}<a href="{% url 'organizers' %}" role="button" class="outline">Organizers</a>{% endif %}
+  </div>
+  {% for dinner in dinners %}
+    <article>
+      <h2><a href="{% url 'dinners:detail' dinner.pk %}">{{ dinner.title }}</a></h2>
+      <p>{{ dinner.date|date:"D, M j, Y" }} · {{ dinner.theme }}</p>
+      <div class="actions">
+        <a href="{% url 'dinners:edit' dinner.pk %}">Edit</a>
+        <a href="{% url 'dinners:signups' dinner.pk %}">Sign-ups</a>
+        <a href="{% url 'matching:plan' dinner.pk %}">Matching plan</a>
+      </div>
+    </article>
+  {% empty %}
+    <p>You haven't created a dinner yet. Create one and share its page so teams can sign up.</p>
+  {% endfor %}
+{% endblock %}

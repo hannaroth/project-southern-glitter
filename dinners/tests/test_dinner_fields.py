@@ -77,6 +77,7 @@ class ModelFieldTests(TestCase):
             "after_party_longitude": ("FloatField", None),
             "team_cap": ("PositiveIntegerField", None),
             "signup_deadline": ("DateTimeField", None),
+            "organizer": ("ForeignKey", None),  # #81: who runs the dinner, set by the app, not editable
         }
         fields = {f.name: f for f in Dinner._meta.get_fields() if f.concrete and not f.primary_key}
         self.assertEqual(set(fields), set(expected))
@@ -186,7 +187,7 @@ class AdminTests(TestCase):
 
     def test_every_field_is_editable_in_the_admin(self):
         listed = [f for _, opts in self.admin_class().fieldsets for f in opts["fields"]]
-        editable = [f.name for f in Dinner._meta.get_fields() if f.concrete and not f.primary_key]
+        editable = [f.name for f in Dinner._meta.get_fields() if f.concrete and not f.primary_key and f.editable]
         self.assertCountEqual(listed, editable)
 
     def test_admin_form_rejects_times_out_of_order(self):

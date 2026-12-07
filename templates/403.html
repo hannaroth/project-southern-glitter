@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Not allowed · Running Dinner New Haven{% endblock %}
+{% block content %}
+  <article class="narrow">
+    <h1>Not allowed</h1>
+    <p>You don't have access to this page.</p>
+    <p><a href="{% url 'home' %}">Back to the dinners</a></p>
+  </article>
+{% endblock %}

@@ -10,6 +10,10 @@
     <p><small>Only registered teams with a partner are matched. Waitlisted, cancelled and incomplete teams are left out.</small></p>
     {% if count_problem %}
       <p id="count-problem"><mark>{{ count_problem }}</mark></p>
+      <p id="count-explainer"><small>Every table has three teams, so only a multiple of 3 can be matched (9, 12, 15, ...).
+        {% if dinner.team_cap is None %}This dinner has no team cap, so nobody is waitlisted: every complete registered team is matched, and the count changes only when a team signs up, gets a partner or cancels.
+        {% else %}The cap is {{ dinner.team_cap }}; teams beyond it wait on the waitlist and are not counted.{% endif %}
+        Teams still waiting for a partner are not counted until their partner has joined.</small></p>
     {% endif %}
   </article>
 
@@ -81,5 +85,7 @@
     </form>
   {% endif %}
 
+  {% if user.is_staff %}
   <p id="evaluation-link"><small><a href="{% url 'matching:evaluation' %}">Matching evaluation: AI vs fallback on saved team lists</a></small></p>
+  {% endif %}
 {% endblock %}
