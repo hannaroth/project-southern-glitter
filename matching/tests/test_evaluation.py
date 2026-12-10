@@ -237,23 +237,23 @@ class EvaluationPageTests(TestCase):
         self.client.force_login(self.admin)
         self.chat_json.side_effect = None
         self.chat_json.return_value = other_valid_plan(9)
-        with patch.dict(os.environ, {"OPENROUTER_MODEL": "test/model-x"}):
+        with patch.dict(os.environ, {"OPENROUTER_MODEL": "test/model-x", "OPENROUTER_REASONING": "low"}):
             response = self.run_post()
         run = EvaluationRun.objects.get()
         self.assertEqual(self.chat_json.call_count, 1)
-        self.assertEqual((run.scenario, run.model_name, run.source, run.ai_calls), ("compact-9", "test/model-x", "ai", 1))
+        self.assertEqual((run.scenario, run.model_name, run.source, run.ai_calls), ("compact-9", "test/model-x (thinking low)", "ai", 1))
         self.assertTrue(run.ai_valid)
         self.assertIsNotNone(run.ai_km)
         self.assertEqual(run.fallback_km, fallback_score(SCENARIOS_BY_KEY["compact-9"]).total_km)
         self.assertContains(response, "the AI&#x27;s plan is valid")
-        self.assertContains(response, "test/model-x")
+        self.assertContains(response, "test/model-x (thinking low)")
 
     def test_failed_ai_run_is_stored_as_not_valid(self):
         self.client.force_login(self.admin)
-        with self.assertLogs("matching.ai", "WARNING"), patch.dict(os.environ, {"OPENROUTER_MODEL": ""}):
+        with self.assertLogs("matching.ai", "WARNING"), patch.dict(os.environ, {"OPENROUTER_MODEL": "", "OPENROUTER_REASONING": ""}):
             response = self.run_post("two-areas-12")
         run = EvaluationRun.objects.get()
-        self.assertEqual((run.source, run.model_name), ("fallback", DEFAULT_MODEL))
+        self.assertEqual((run.source, run.model_name), ("fallback", f"{DEFAULT_MODEL} (thinking off)"))
         self.assertFalse(run.ai_valid)
         self.assertIsNone(run.ai_km)
         self.assertIn("unavailable", run.notes)
