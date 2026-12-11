@@ -12,7 +12,17 @@ from . import evaluation
 from .evening import build_evening, map_markers, my_team
 from .models import EvaluationRun, Stop
 from .rules import COURSES, team_count_problem
-from .services import PlanError, draft_plan, make_plan, matched_teams, publish_plan, published_plan, team_name
+from .services import (
+    PlanError,
+    draft_plan,
+    make_plan,
+    matched_teams,
+    next_replacement,
+    publish_plan,
+    published_plan,
+    replace_team,
+    team_name,
+)
 
 
 class PlanView(UserPassesTestMixin, View):
@@ -30,17 +40,21 @@ class PlanView(UserPassesTestMixin, View):
         dinner = get_object_or_404(Dinner, pk=pk)
         team_count = matched_teams(dinner).count()
         plan = published_plan(dinner) or draft_plan(dinner)
-        return render(
-            request,
-            "matching/plan.html",
-            {
-                "dinner": dinner,
-                "team_count": team_count,
-                "count_problem": team_count_problem(team_count),
-                "plan": plan,
-                "courses": courses_for(plan) if plan else [],
-            },
-        )
+        context = {
+            "dinner": dinner,
+            "team_count": team_count,
+            "count_problem": team_count_problem(team_count),
+            "plan": plan,
+            "courses": courses_for(plan) if plan else [],
+        }
+        if plan is not None and plan.is_published:
+            # A team that drops out can still be replaced by the next waitlisted team (#23).
+            replacement = next_replacement(dinner)
+            context["replacement_name"] = team_name(replacement) if replacement else ""
+            context["plan_teams"] = [
+                {"pk": team.pk, "name": team_name(team)} for team in matched_teams(dinner).order_by("pk")
+            ]
+        return render(request, "matching/plan.html", context)
 
     def post(self, request, pk):
         dinner = get_object_or_404(Dinner, pk=pk)
@@ -56,6 +70,40 @@ class PlanView(UserPassesTestMixin, View):
                 return HttpResponseBadRequest("Unknown action.")
         except PlanError as error:
             messages.error(request, str(error))
+        return redirect("matching:plan", pk=dinner.pk)
+
+
+class ReplaceTeamView(UserPassesTestMixin, View):
+    """A matched team drops out after publishing: the next waitlisted team takes its place (#23).
+
+    Staff and the dinner's own organizer (#81), like the plan page.
+    """
+
+    raise_exception = True
+
+    def test_func(self):
+        # Same people as the plan page: staff and the dinner's own organizer (#81).
+        dinner = Dinner.objects.filter(pk=self.kwargs["pk"]).first()
+        if dinner is None:
+            return self.request.user.is_staff  # staff then see a 404 for a dinner that doesn't exist
+        return can_manage_dinner(self.request.user, dinner)
+
+    def post(self, request, pk):
+        dinner = get_object_or_404(Dinner, pk=pk)
+        try:
+            dropped_id = int(request.POST.get("team", ""))
+        except ValueError:
+            return HttpResponseBadRequest("Unknown team.")
+        try:
+            dropped, replacement = replace_team(dinner, dropped_id)
+        except PlanError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(
+                request,
+                f"{team_name(replacement)} take over from {team_name(dropped)}: same courses, same tables. "
+                f"{team_name(dropped)} are cancelled.",
+            )
         return redirect("matching:plan", pk=dinner.pk)
 
 

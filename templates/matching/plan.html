@@ -46,11 +46,30 @@
         </table>
       {% endfor %}
       {% if plan.is_published %}
-        <footer><p id="read-only">This plan is published and read-only.</p></footer>
+        <footer><p id="read-only">This plan is published and read-only, except that a team that drops out can be replaced (below).</p></footer>
       {% endif %}
     </article>
   {% else %}
     <p>No plan yet.</p>
+  {% endif %}
+
+  {% if plan.is_published %}
+    <article id="replace">
+      <h2>A team drops out</h2>
+      {% if replacement_name %}
+        <p>The first waitlisted team with a partner, <strong>{{ replacement_name }}</strong>, takes over the dropped team's place: the course it hosts and the tables it eats at. Nobody else's evening changes. The dropped team is cancelled; this can't be undone.</p>
+        <form method="post" action="{% url 'matching:replace_team' dinner.pk %}">
+          {% csrf_token %}
+          <label for="dropped-team">Team that drops out</label>
+          <select id="dropped-team" name="team" required>
+            {% for team in plan_teams %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="secondary">Replace with {{ replacement_name }}</button>
+        </form>
+      {% else %}
+        <p id="no-replacement">No waitlisted team with a partner is left, so a team that drops out can't be replaced here.</p>
+      {% endif %}
+    </article>
   {% endif %}
 
   {% if not plan.is_published %}

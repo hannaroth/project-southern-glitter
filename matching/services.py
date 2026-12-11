@@ -1,6 +1,7 @@
 """The admin's matching flow (#17): who is matched, make a draft, publish it."""
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from dinners.models import Dinner
@@ -110,3 +111,65 @@ def publish_plan(dinner, by=None):
         draft.published_at = timezone.now()
         draft.save(update_fields=["status", "published_at"])
         return draft
+
+
+def next_replacement(dinner):
+    """The waitlisted team that would take over from a dropout: the first complete one in sign-up order (#23)."""
+    from teams.models import Team
+
+    return (
+        Team.objects.filter(dinner=dinner, status=Team.Status.WAITLISTED, partner__isnull=False)
+        .select_related("creator", "partner")
+        .order_by("created_at", "id")
+        .first()
+    )
+
+
+def replace_team(dinner, dropped_id):
+    """A matched team drops out after the plan is published; the next waitlisted team takes its place (#23).
+
+    The replacement takes over every stop of the dropped team: the course it hosted and the two
+    tables it was a guest at, so nobody else's evening changes. The dropped team is cancelled and
+    the replacement registered. Returns (dropped, replacement); raises PlanError if it can't be done.
+    """
+    from teams.models import Team
+
+    with transaction.atomic():
+        # Same dinner lock as sign-up, cancel and publish, so two replacements can't race.
+        dinner = Dinner.objects.select_for_update().get(pk=dinner.pk)
+        plan = published_plan(dinner)
+        if plan is None:
+            raise PlanError("Teams can only be replaced in a published plan. Before that, make a new plan instead.")
+        if dinner.date < timezone.localdate():
+            raise PlanError("This dinner is over, so its teams can't be replaced any more.")
+        dropped = (
+            Team.objects.select_related("creator", "partner")
+            .filter(pk=dropped_id, dinner=dinner, status=Team.Status.REGISTERED)
+            .first()
+        )
+        if dropped is None or not plan.stops.filter(Q(host_team=dropped) | Q(guest_teams=dropped)).exists():
+            raise PlanError("That team isn't part of this dinner's published plan.")
+        replacement = next_replacement(dinner)
+        if replacement is None:
+            raise PlanError("No waitlisted team with a partner is left, so this team can't be replaced.")
+
+        before = plan.as_plan()
+        team_ids = {host for tables in before.values() for host, _ in tables} - {dropped.pk} | {replacement.pk}
+
+        plan.stops.filter(host_team=dropped).update(host_team=replacement)
+        for stop in plan.stops.filter(guest_teams=dropped):
+            stop.guest_teams.remove(dropped)
+            stop.guest_teams.add(replacement)
+        dropped.status = Team.Status.CANCELLED
+        dropped.cancelled_at = timezone.now()
+        dropped.save(update_fields=["status", "cancelled_at"])
+        replacement.status = Team.Status.REGISTERED
+        replacement.save(update_fields=["status"])
+
+        # The swap must leave a valid plan; if it doesn't, nothing above is kept.
+        if check_plan(sorted(team_ids), plan.as_plan()):
+            raise PlanError("Replacing this team would break the plan, so nothing was changed.")
+        note = f"{timezone.localdate():%b} {timezone.localdate().day}: team {replacement.pk} replaced team {dropped.pk}."
+        plan.notes = f"{plan.notes} {note}".strip()
+        plan.save(update_fields=["notes"])
+    return dropped, replacement
