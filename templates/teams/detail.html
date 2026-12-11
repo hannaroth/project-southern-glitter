@@ -72,6 +72,10 @@
     {% if team.status != "cancelled" %}{% if user.is_authenticated and user.pk == team.creator_id or user.is_authenticated and user.pk == team.partner_id %}
       <p><a href="{% url 'recipes:dish_ideas' pk=dinner.pk %}" role="button">Get dish ideas</a></p>
     {% endif %}{% endif %}
+    {% if team.status != "cancelled" %}
+      <p><a href="{% url 'dinners:calendar' dinner.pk %}" role="button" class="secondary">Add to calendar</a>
+        <small>(.ics file with the course times; addresses come on the night)</small></p>
+    {% endif %}
     {% if show_my_dinner %}
       <p><a href="{% url 'matching:my_dinner' dinner.pk %}" role="button">See our evening</a></p>
     {% endif %}

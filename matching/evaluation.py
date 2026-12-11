@@ -12,7 +12,7 @@ import random
 import time
 from dataclasses import dataclass
 
-from recipes.openrouter import DEFAULT_MODEL
+from recipes.openrouter import DEFAULT_MODEL, reasoning_setting
 
 from .distances import distance_km
 from .rules import COURSES, NO_PREFERENCE, Plan, check_plan, fallback_plan
@@ -199,8 +199,11 @@ def fallback_score(scenario) -> Score:
 
 
 def model_name():
-    """The model `chat_json` will use: OPENROUTER_MODEL if set, otherwise the code default."""
-    return os.environ.get("OPENROUTER_MODEL", "").strip() or DEFAULT_MODEL
+    """The model `chat_json` will use (OPENROUTER_MODEL or the code default), with its thinking setting."""
+    model = os.environ.get("OPENROUTER_MODEL", "").strip() or DEFAULT_MODEL
+    reasoning = reasoning_setting()
+    effort = "off" if reasoning.get("enabled") is False else reasoning["effort"]
+    return f"{model} (thinking {effort})"
 
 
 def start_of_today():

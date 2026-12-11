@@ -55,6 +55,29 @@ class ChatJsonTests(SimpleTestCase):
         self.assertEqual(body["messages"], [{"role": "user", "content": "hi"}])
         self.assertEqual(body["model"], openrouter.DEFAULT_MODEL)
 
+    def _body(self):
+        with patch("urllib.request.urlopen", return_value=fake_response("{}")) as urlopen:
+            chat_json([])
+        return json.loads(urlopen.call_args.args[0].data)
+
+    def test_thinking_is_off_by_default(self):
+        with env(OPENROUTER_API_KEY="k"):
+            body = self._body()
+        self.assertEqual(body["reasoning"], {"enabled": False})
+        self.assertEqual(body["max_tokens"], openrouter.MAX_TOKENS)
+        self.assertEqual(body["provider"], {"sort": "latency"})
+
+    def test_reasoning_effort_from_env(self):
+        for value, expected in (
+            ("low", {"effort": "low"}),
+            (" Medium ", {"effort": "medium"}),
+            ("none", {"enabled": False}),
+            ("nonsense", {"enabled": False}),
+            ("xhigh", {"enabled": False}),  # not allowed: too slow for our timeout
+        ):
+            with self.subTest(value=value), env(OPENROUTER_API_KEY="k", OPENROUTER_REASONING=value):
+                self.assertEqual(self._body()["reasoning"], expected)
+
     def _model_used(self, **kwargs):
         with patch("urllib.request.urlopen", return_value=fake_response("{}")) as urlopen:
             chat_json([], **kwargs)
