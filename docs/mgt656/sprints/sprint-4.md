@@ -25,7 +25,15 @@ On Dec 7, the first "Run with AI" clicks on the evaluation page all ended after 
 OpenRouter's guide for the Claude 5.5 models gave the reason: Haiku 5.5 thinks before it answers by default (adaptive thinking, effort medium), which the models before it didn't. The thinking takes a different time on every call, so on Dec 2 it fit under our 20 seconds and on Dec 7 it didn't. Our answers are short JSON that our own rules check anyway, so the thinking only cost time and tokens. PR #91 sends every AI call with thinking off, a `max_tokens` limit and "fastest provider" routing; `OPENROUTER_REASONING` can turn thinking back on at a low effort without a code change, and the evaluation page shows which setting each run used.
 
 None of our tests could have caught this, because they mock the AI. The evaluation set did, on its first real run.
-<!-- TODO: result of the "Run with AI" check on staging after PR #91 (Hanna). -->
+
+After PR #91 was live on staging, we ran "9 teams close together" once with each setting on Dec 11:
+
+| Setting | Calls · seconds | Result |
+|---|---|---|
+| Thinking off (default since PR #91) | 2 · 8.7 | Fast, but both plans broke our rules, so no valid plan |
+| `OPENROUTER_REASONING=low` | 2 · 25.0 | Too slow again (timed out) |
+
+So PR #91 fixed the speed but not the quality: without thinking the model is quick but its plans don't pass our checks, and with even a little thinking it is too slow again. In both cases the dinner still gets a working plan, because our fixed rotation takes over whenever the AI's plan is missing or invalid. Next we want to try a different model or a shorter prompt, and measure it with the same evaluation page.
 
 ## What works on staging and production now
 
@@ -47,6 +55,7 @@ Grader accounts are the same as in Sprint 3 (`admin@example.com`, `member@exampl
 
 ## What comes next
 
-- **A/B run:** production stays frozen until Kyle says the run is over (Sprint 4 plan, section 5). Nobody runs "Promote to production" or changes Render settings until then.
+- **Production:** Sprint 4 goes to production after the A/B run's last check, together with the A/B clean-up (#25).
+- **AI matching:** try another model or a shorter prompt and compare it with the fallback on the evaluation page.
 - **Final submission, Dec 18:** `technical.md` complete (Jason) and `docs/mgt656/retrospective.md`, with a paragraph from each of us and the A/B result.
 - **Open in the backlog:** Friends (#21), email sign-in link (#24), Wayback recipes (#61), generate a new dish (#62).
