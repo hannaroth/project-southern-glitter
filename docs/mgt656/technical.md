@@ -4,13 +4,15 @@ Team southern-glitter, running-dinner app. Repo: `hannaroth/project-southern-gli
 
 This file is updated every sprint. Each item says what it is, where the code lives, the pull requests, how to see it working, and how it handles failure.
 
-| # | Item | Course category | Status (Sprint 3) |
+| # | Item | Course category | Status (Sprint 4) |
 |---|---|---|---|
 | 1 | CI: tests and linting on every pull request, merge blocked on failure | Delivery | Done |
 | 2 | CD: `main` deploys staging automatically; a deliberate step promotes to production | Delivery | Done (PR #55); production live since Nov 17 |
 | 3 | Importing external data: recipes from TheMealDB | Backend | Done |
 | 4 | Structured LLM output that drives app behavior: AI dish ideas | AI | Done (PR #49, merged) |
-| 5 | Structured LLM output that drives app behavior: AI matching of teams, checked by our own rules | AI | Working end to end in Sprint 3: rules, fallback, coordinates, AI proposal, admin plan page and the participants' My Dinner page are merged (#67, #70, #72, #73, #74, #78); evaluation set planned for Sprint 4 (#34) |
+| 5 | Structured LLM output that drives app behavior: AI matching of teams, checked by our own rules | AI | Done: rules, fallback, coordinates, AI proposal, plan page and My Dinner page (Sprint 3); in Sprint 4 the teams' vibe joins the prompt (#82, PR #88), a waitlisted team can replace a dropout (#23, PR #90), and AI calls run with thinking off (PR #91). Open finding: see section 5 |
+| 6 | Evaluation set for the AI matching: five fixed scenarios, scored and run on the server | AI | Done (#34, PR #87) |
+| 7 | Roles and permissions: organizers run their own dinners, never see the admin | Backend | Done (#81, PR #89) |
 
 ## 1. CI: tests and linting on every pull request, merge blocked on failure
 
@@ -102,10 +104,11 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 
 **Failure handling.** An invalid reply (bad JSON, wrong count, an id outside the candidates) is retried once. Each call has a 20-second timeout, and both attempts together are capped at 25 seconds, so a slow AI can't hit the server's 30-second limit. After that, and whenever the key is missing or OpenRouter errors or times out, the page shows three matching recipes chosen by our code, labelled "AI unavailable, here are matching recipes". The page always works.
 
-**Next steps (Sprints 3 and 4).**
-- Use the restrictions of the actual guests after matching.
+**Sprint 4 changes.** Dish ideas now count only registered teams, so a waitlisted vegan team no longer empties everyone's list; "suggest others" starts again from the full pool when it runs dry; and the candidate query runs in the database (#63, PR #85).
+
+**Next steps.**
 - Add per-user AI usage limits.
-- Add an evaluation set of fixed cases run like tests, checking the AI's choices respect restrictions.
+- Judge the quality of the dish ideas with an evaluation set like the one for matching (item 6).
 
 ## 5. Structured LLM output that drives app behavior: AI matching of teams
 
@@ -152,9 +155,53 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 
 **Model choice (Dec 2).** With `google/gemini-2.5-flash-lite`, the AI's plans broke our rules in 2 of 2 tries on staging, so the fallback was always used. With `anthropic/claude-haiku-5.5`, every try gave a valid plan within the time limit, and dish ideas still worked. Both environments now use Haiku through `OPENROUTER_MODEL`, at about the same price. The evaluation set (#34) will measure this systematically.
 
-**Next steps (Sprint 4).**
-- An evaluation set of fixed team scenarios run like tests (#34), measuring how often the AI's plan is valid and how far teams walk compared with the fallback.
-- Possibly moving the address lookup to a background job.
+**Sprint 4 changes.**
+- **Vibe (#82, PR #88).** Each team picks a vibe from 1 to 5 at sign-up and can change it until sign-ups close. The prompt gets it as a number next to the team number (still no names, emails or addresses), and the AI tries to seat similar vibes together. The rule checker and the fallback are unchanged.
+- **Dropouts (#23, PR #90).** After publishing, staff or the dinner's organizer pick the team that drops out; the first waitlisted team with a partner takes over all of its stops, so nobody else's evening changes.
+  Tests: `matching/tests/test_replace.py`.
+- **Thinking off (PR #91).** On Dec 7 every "Run with AI" call timed out at 20 seconds. The model, `anthropic/claude-haiku-5.5`, thinks before answering by default, and that time varies from call to call. Every AI call now turns thinking off, sets a `max_tokens` limit and asks for the fastest provider; `OPENROUTER_REASONING` can turn it on again without a code change.
+- **Open finding (Dec 11, evaluation page, 9 close teams).** With thinking off the call took 8.7 s but both plans broke our rules; with `OPENROUTER_REASONING=low` it timed out. Either way the dinner still gets a valid plan, because the fallback takes over. Next: try another model or a shorter prompt and compare on the evaluation page.
+
+**Next steps.**
+- Choose a model that is both fast and valid, using the evaluation page.
+- Possibly move the address lookup to a background job.
+
+## 6. Evaluation set for the AI matching
+
+**What it is.** Tests mock the AI, so they can't tell whether the real model is any good (the thinking problem above is the proof). The evaluation set is the cheap, repeatable check against the real model.
+
+**How it works.**
+- Five made-up team lists around New Haven, from 9 teams close together to 18 teams where most want to host dessert (`matching/evaluation.py`).
+- The staff-only page `/matching/evaluation/` scores our fallback for free: km walked in total, the longest walk, and how many hosts got their wished course.
+- "Run with AI" per scenario calls the real model from the server and saves the plan next to the fallback, with the model, the thinking setting, the time and whether the plan was valid.
+- At most 20 AI runs a day, because each click costs a cent or two. The key lives only on Render.
+
+**How to see it working.** Log in as the admin grader account, open the plan page of the "Matching Demo" dinner and follow its link to the evaluation page. The fallback scores show without an AI call.
+
+**Failure handling.** The same 20-second timeout and the same fallback as the real plan page. The daily cap and a missing key give a plain message.
+
+**Tests.** `matching/tests/test_evaluation.py`, with the AI mocked (PR #87).
+
+## 7. Roles and permissions: organizers
+
+**What it is.** A third role beside admin and participant. An organizer creates and runs their own dinners but is not staff, so the Django admin stays closed to them (#81, PR #89).
+
+**How it works.**
+- Staff make an existing user an organizer, or take the role away, on `/organizers/`.
+- One shared check, `can_manage_dinner(user, dinner)` in `dinners/permissions.py`, decides who may edit a dinner, see its sign-ups, and make and publish its plan: staff for every dinner, an organizer only for the dinners they created. Everyone else gets a 403, on GET and on POST.
+- The organizer is set from the logged-in user, never from the form.
+- The team cap is optional: empty means no limit and nobody is waitlisted.
+- An organizer never sees host addresses. The sign-up list has no addresses or emails, and a non-staff organizer can't move the dinner in time after the plan is published, which would have revealed addresses early.
+- The migrations only add columns with defaults, so the old code keeps working while a deploy migrates.
+
+**How to see it working.** As the admin grader account, open `/organizers/`. Other dinner pages (edit, sign-ups, plan) answer 403 to an organizer who did not create them.
+
+**Tests.** `accounts/tests/test_organizers.py`, `dinners/tests/test_organizer.py`, `test_organizer_review.py`, `test_permissions.py`, and `teams/tests/test_no_cap.py`.
+
+## Other Sprint 4 features
+
+- **Calendar export (#22, PR #86).** `/dinners/<pk>/calendar.ics` downloads the three courses and the after-party as an iCalendar file with stable IDs, no addresses. `dinners/ics.py`, `dinners/tests/test_calendar.py`.
+- **Production for the A/B run.** Production was promoted with the Sprint 4 code on Dec 11 and is left untouched for the A/B run (`docs/sprint-4-plan.md`, section 5).
 
 ## Testing strategy
 
@@ -164,7 +211,7 @@ Rows are matched by TheMealDB's id, so running the import twice updates rather t
 
 | Level | Examples | Tools |
 |---|---|---|
-| Business rules as plain functions | waitlist status and position (`teams/tests/test_waitlist.py`); who may accept an invite (`teams/tests/test_invite.py`); sign-ups open or closed (`teams/tests/test_signup.py`); course mapping and diet tags (`recipes/tests/test_diet.py`); choosing and validating AI dish ideas (`recipes/tests/test_ai.py`); the matching rules and fallback rotation for every team count from 9 to 60 (`matching/tests/test_rules.py`); distances (`matching/tests/test_distances.py`); parsing, retrying and falling back on AI matching replies (`matching/tests/test_ai.py`); the A/B "preferred" calculation | Django `TestCase` |
+| Business rules as plain functions | waitlist status and position (`teams/tests/test_waitlist.py`); who may accept an invite (`teams/tests/test_invite.py`); sign-ups open or closed (`teams/tests/test_signup.py`); course mapping and diet tags (`recipes/tests/test_diet.py`); choosing and validating AI dish ideas (`recipes/tests/test_ai.py`); the matching rules and fallback rotation for every team count from 9 to 60 (`matching/tests/test_rules.py`); distances (`matching/tests/test_distances.py`); parsing, retrying and falling back on AI matching replies (`matching/tests/test_ai.py`); the vibe and organizer permissions (`teams/tests/test_vibe.py`, `dinners/tests/test_permissions.py`); the calendar file's text (`dinners/tests/test_calendar.py`); the A/B "preferred" calculation | Django `TestCase` |
 | Models and migrations | `Dinner` validation: course times in order, deadline before the dinner (`dinners/tests/test_dinner_fields.py`); the `Team` model (`teams/tests/test_models.py`); every model change has a migration (CI) | `TestCase`, `makemigrations --check` |
 | Pages and permissions | login redirects with `?next=` (`accounts/tests`, `dinners/tests/test_detail.py`); who can open the admin; who can see a team's address and one team per person per dinner (`teams/tests/test_signup.py`); CSRF and allowed methods on the invite accept (`teams/tests/test_invite.py`); the dish-ideas page's permissions (`recipes/tests/test_dish_ideas_page.py`); A/B impressions and clicks counted once per visitor, and the A/B click still counted with CSRF enforced (`abtest/tests`) | Django test client |
 | Management commands | `seed` creates the grader accounts and is safe to run twice; `import_recipes` with fake HTTP responses, including failures; `geocode_teams` fills only missing coordinates (`teams/tests/test_geocode.py`) | `call_command` |
@@ -181,7 +228,7 @@ No test calls a real outside service: tests must run with no keys and no network
 
 **What we don't test, and why.**
 - **The real outside services**, beyond our side of the contract: we test how we call them and handle every kind of failure, not whether TheMealDB or OpenRouter are up.
-- **How good the AI's suggestions are:** tests check the reply's shape and that it stays within the candidates. Judging quality needs an evaluation set, planned for Sprint 3 or 4.
+- **How good the AI's suggestions are:** tests check the reply's shape and that it stays within the candidates. Judging how good the AI's matching is is the job of the evaluation page (item 6), which calls the real model by hand and is capped at 20 runs a day; dish-idea quality has no evaluation set yet.
 - **Render and Neon configuration:** checked by deploying (staging on every merge, production on every promotion) and by the post-deploy checks in the README section "Deploying to production". The promotion script's git rules were tested against a throwaway repository instead.
 - **Visual design and the copy-link buttons' JavaScript:** checked by hand in a browser. End-to-end browser tests (Playwright) in CI are a possible later item.
 - **Django's own login and admin code:** we test our use of them (redirects, who reaches the admin), not the framework itself.
