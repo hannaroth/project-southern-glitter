@@ -2,8 +2,7 @@
 
 **Sprint goal:** finish what makes the app something people would really use: organizers outside our team, a vibe in the matching, dish ideas for the guests who actually come, and a calendar file. Prove the AI matching with an evaluation set, and leave production clean and untouched for the A/B run.
 
-**Status:** every committed story is merged on `main` and runs on staging. One finding changed our setup: the first real runs of the new evaluation set showed that our AI model had become too slow for our time limit. The cause and the fix are below.
-<!-- TODO before merging: the commit Jason promoted to production on Dec 11, and what was checked there. -->
+**Status:** every committed story is merged on `main` and runs on staging. One finding changed our setup: the first real runs of the new evaluation set showed that our AI model had become too slow for our time limit. The cause and the fix are below. Sprint 4 went to production on Dec 11 (commit f81a526).
 
 ## What shipped
 
@@ -44,18 +43,21 @@ On **staging**, every item above is live. Checked there:
 - **Evaluation page** as admin (Dec 7): all five scenarios show the fallback's score without an AI call, for example about 66 km walked in total for 12 teams in two neighbourhoods; "Run with AI" saves a run with its model and time.
 - **Organizer role, vibe check, dish ideas and calendar file:** checked by their authors and reviewers before merging (see the pull requests).
 
-<!-- TODO: production check after Jason's promotion on Dec 11 (public pages only; nobody opens /c6a680e on production), and the A/B clean-up (#25). -->
+On **production** (Dec 11, public pages only): the home page lists the dinner, and `/organizers/` answers "Not allowed" to a visitor who isn't logged in, which shows the Sprint 4 code is live.
+
+A/B clean-up (#25) is not done yet. At 7:15 pm on Dec 11, `/c6a680e/stats` on production already showed 357 and 345 impressions, far more than our own visits, so this may be the real A/B data. We check Kyle's announcement before anything is deleted.
 
 Grader accounts are the same as in Sprint 3 (`admin@example.com`, `member@example.com`); the passwords are in our submission notes. To see the new parts as admin: the plan page of the Matching Demo dinner links to the evaluation page; `/organizers/` makes a user an organizer.
 
 ## Working with our agents
 
 - **Hanna:** My agent built the evaluation set exactly as asked, and all its tests passed, but every test mocked the AI. The first real click on staging showed that our model had become too slow, something no test could have seen. Lesson: an AI feature needs a cheap, repeatable check against the real model, and the evaluation page has become that check. A second lesson is about process: most of our Sprint 4 pull requests each added a row at the end of `docs/decisions.md`, so every merge gave the next one a conflict in the same place. Next time, one person adds the decision rows, or we merge in a fixed order.
-<!-- TODO: Jason's and Nicola's agent lessons, a few sentences each. -->
+- **Jason:** My agent built the calendar file and the dish-idea fixes, and every merge from other pull requests conflicted in `docs/decisions.md` or `dinners/views.py`; merging `main` into the branch and re-running the full suite each time took about 10 minutes. Lesson: write down fixed dates for promotion, because nothing reminded us of the Dec 10 promotion and it happened a day late.
+<!-- TODO: Nicola's agent lesson, a few sentences. -->
 
 ## What comes next
 
-- **Production:** Sprint 4 goes to production after the A/B run's last check, together with the A/B clean-up (#25).
+- **Production:** Sprint 4 went to production on Dec 11 (commit f81a526) and stays untouched until Kyle says the A/B run is over.
 - **AI matching:** try another model or a shorter prompt and compare it with the fallback on the evaluation page.
 - **Final submission, Dec 18:** `technical.md` complete (Jason) and `docs/mgt656/retrospective.md`, with a paragraph from each of us and the A/B result.
 - **Open in the backlog:** Friends (#21), email sign-in link (#24), Wayback recipes (#61), generate a new dish (#62).
