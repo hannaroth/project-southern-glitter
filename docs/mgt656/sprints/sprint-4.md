@@ -53,7 +53,7 @@ Grader accounts are the same as in Sprint 3 (`admin@example.com`, `member@exampl
 
 - **Hanna:** My agent built the evaluation set exactly as asked, and all its tests passed, but every test mocked the AI. The first real click on staging showed that our model had become too slow, something no test could have seen. Lesson: an AI feature needs a cheap, repeatable check against the real model, and the evaluation page has become that check. A second lesson is about process: most of our Sprint 4 pull requests each added a row at the end of `docs/decisions.md`, so every merge gave the next one a conflict in the same place. Next time, one person adds the decision rows, or we merge in a fixed order.
 - **Jason:** My agent built the calendar file and the dish-idea fixes, and every merge from other pull requests conflicted in `docs/decisions.md` or `dinners/views.py`; merging `main` into the branch and re-running the full suite each time took about 10 minutes. Lesson: write down fixed dates for promotion, because nothing reminded us of the Dec 10 promotion and it happened a day late.
-<!-- TODO: Nicola's agent lesson, a few sentences. -->
+- **Nicola:** I had one Claude Code session coordinate cheaper Sonnet agents, each building one issue in its own copy of the repo, with a separate agent checking each result before any pull request. For #81, the builder's 608 tests all passed, but an independent Opus reviewer told to "try to break it" found that an organizer who also plays could move the dinner date to see other teams' home addresses early. Lesson: an agent's own tests only show what it already thought of, so for anything touching permissions or privacy, a separate, adversarial review by a stronger model is worth the extra time.
 
 ## What comes next
 
